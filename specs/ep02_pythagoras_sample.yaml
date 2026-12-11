@@ -1,0 +1,34 @@
+episode_id: ep02_pythagoras_sample
+title: "勾股定理：3、4、5 的面积关系"
+scene_file: "scenes/ep02_pythagoras_sample.py"
+
+tts:
+  voice: "zh-CN-YunxiNeural"
+  rate: "-5%"
+
+math_checks:
+  - id: square_area_sum
+    kind: equality
+    description: "两条直角边上的正方形面积之和等于斜边上的正方形面积"
+    lhs: "3**2 + 4**2"
+    rhs: "5**2"
+
+scenes:
+  - class_name: PythagorasSampleScene
+    chapter_title: "用面积看懂勾股定理"
+    beats:
+      - id: triangle
+        speech: "这个直角三角形的两条直角边分别长三和四。斜边有多长？"
+        subtitle: "两条直角边分别长 3 和 4，斜边有多长？"
+        top_note: "直角三角形"
+        formulas: []
+      - id: leg_squares
+        speech: "沿着两条直角边向外画正方形。它们的面积分别是九和十六。"
+        subtitle: "两条直角边上的正方形，面积分别是 9 和 16"
+        top_note: "正方形面积等于边长的平方"
+        formulas: ['3^2 = 9', '4^2 = 16']
+      - id: hypotenuse
+        speech: "勾股定理告诉我们，斜边上的正方形面积等于九加十六，也就是二十五。所以斜边长五。"
+        subtitle: "斜边上的正方形面积是 25，所以斜边长 5"
+        top_note: "两直角边的平方和等于斜边的平方"
+        formulas: ['3^2 + 4^2 = 5^2']

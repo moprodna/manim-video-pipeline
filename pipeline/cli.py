@@ -17,7 +17,7 @@ from rich.table import Table
 from pipeline.composer import compose_final_video
 from pipeline.env_bootstrap import check_environment, ensure_ffmpeg
 from pipeline.math_verifier import verify_spec
-from pipeline.tts_engine import generate_episode_tts, generate_subtitles_and_chapters
+from pipeline.tts_engine import PACING_PRESETS, generate_episode_tts, generate_subtitles_and_chapters
 from pipeline.visual_qa import run_visual_qa
 
 console = Console()
@@ -87,9 +87,15 @@ def cmd_verify(args: argparse.Namespace) -> int:
 def cmd_tts(args: argparse.Namespace) -> int:
     spec = _load_spec(Path(args.spec))
     bdir = _episode_build_dir(spec)
-    payload = generate_episode_tts(spec, bdir / "audio", force=getattr(args, "force", False))
+    pacing = getattr(args, "pacing", "standard")
+    payload = generate_episode_tts(
+        spec,
+        bdir / "audio",
+        force=getattr(args, "force", False) or (pacing != "standard"),
+        pacing=pacing,
+    )
 
-    table = Table(title=f"TTS 数学口语配音生成完成（引擎: {payload['engine']}）")
+    table = Table(title=f"TTS 数学口语配音生成完成（引擎: {payload['engine']} | 节奏: {pacing}）")
     table.add_column("Beat ID", style="cyan")
     table.add_column("时长 (s)", justify="right")
     table.add_column("朗读预处理稿")
@@ -125,10 +131,13 @@ def cmd_render(args: argparse.Namespace) -> int:
     if not scene_file.exists():
         raise FileNotFoundError(f"找不到场景脚本: {scene_file}")
 
+    pacing = getattr(args, "pacing", "standard")
+    breath_scale = PACING_PRESETS.get(pacing, PACING_PRESETS["standard"])["breath_scale"]
     env = os.environ.copy()
     env["PYTHONPATH"] = f"{PROJECT_ROOT}{os.pathsep}{env.get('PYTHONPATH', '')}"
     env["MVP_DURATIONS_JSON"] = str(durations_path)
     env["MVP_TIMELINE_JSON"] = str(timeline_path)
+    env["MVP_BREATH_SCALE"] = str(breath_scale)
 
     q_flag = _quality_flag(args.quality)
     rendered_map: Dict[str, str] = {}
@@ -311,6 +320,13 @@ def build_parser() -> argparse.ArgumentParser:
     ]:
         p = sub.add_parser(name, help=help_text)
         p.add_argument("spec", help="分镜 Spec YAML 路径，例如 specs/ep01_cauchy_demo.yaml")
+        if name in ("tts", "render", "run"):
+            p.add_argument(
+                "--pacing",
+                default="standard",
+                choices=["fast", "standard", "slow"],
+                help="节奏档位: fast(快节奏高效版)/standard(标准)/slow(精学慢速留白版)",
+            )
         if name in ("tts", "run"):
             p.add_argument("--force", action="store_true", help="强制重新合成全部音频")
         if name in ("render", "run"):

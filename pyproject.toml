@@ -1,6 +1,6 @@
-[project]
+﻿[project]
 name = "manim-video-pipeline"
-version = "0.1.0"
+version = "0.2.0"
 description = "2026 改良版 ManimCE 自动化硬核科普视频生产流水线（Spec驱动 + SymPy验算 + TTS同步 + 视觉自检 + 双轨合成）"
 readme = "README.md"
 requires-python = ">=3.11"

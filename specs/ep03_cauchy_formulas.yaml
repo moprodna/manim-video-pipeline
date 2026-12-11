@@ -1,0 +1,84 @@
+episode_id: ep03_cauchy_formulas
+title: "一条围道上的三个柯西结果"
+scene_file: "scenes/ep03_cauchy_formulas.py"
+
+# 参考《第3章 复变函数的积分》PDF 第 40、87–89、108–112 页。
+tts:
+  voice: "zh-CN-YunxiNeural"
+  rate: "-4%"
+
+math_checks:
+  - id: analytic_integrand
+    kind: residue
+    description: "同一算例：z^3 在 z=1 没有留数"
+    expr: "z**3"
+    var: "z"
+    pole: "1"
+    expected: "0"
+  - id: function_value
+    kind: residue
+    description: "同一算例：一次分母对应函数在 1 处的值"
+    expr: "z**3 / (z - 1)"
+    var: "z"
+    pole: "1"
+    expected: "1"
+  - id: second_derivative
+    kind: residue
+    description: "同一算例：三次分母对应二阶导数除以 2!"
+    expr: "z**3 / (z - 1)**3"
+    var: "z"
+    pole: "1"
+    expected: "3"
+
+scenes:
+  - class_name: CauchyTheoremScene
+    chapter_title: "柯西积分定理"
+    beats:
+      - id: theorem
+        speech: "先看柯西积分定理。沿着逆时针闭曲线走一圈。如果被积函数在曲线上、曲线内部，以及它们附近都解析，那么沿这条曲线的积分等于零。"
+        subtitle: "被积函数在围道及其内部的邻域解析，闭路积分为零"
+        top_note: "C 为逆时针、分段光滑的简单闭曲线"
+        formulas: ['\oint_C f(\zeta)\,d\zeta=0']
+      - id: theorem_example
+        speech: "例如，把函数取为泽塔的三次方。它在整个复平面都解析，所以沿这条曲线的积分是零。接下来，给它加一个分母，情况就变了。"
+        subtitle: "三次多项式处处解析，沿 C 积分得零"
+        top_note: "本集算例统一取 f(ζ) = ζ³"
+        formulas: ['\oint_C \zeta^3\,d\zeta=0']
+
+  - class_name: CauchyFormulaScene
+    chapter_title: "柯西积分公式"
+    beats:
+      - id: formula
+        speech: "现在，在围道内部选一个点，记作泽塔零。把原函数除以泽塔减泽塔零。只要原函数满足同样的解析条件，沿边界积分，再除以二派艾，就能得到原函数在这个点的值。"
+        subtitle: "分母取一次幂，边界积分给出原函数在内点的值"
+        top_note: "ζ₀ 必须在 C 内部，C 取逆时针方向"
+        formulas: ['f(\zeta_0)=\frac{1}{2\pi i}\oint_C\frac{f(\zeta)}{\zeta-\zeta_0}\,d\zeta']
+      - id: formula_why
+        speech: "为什么会出现二派艾？把大围道缩成围绕这个点的小圆，积分保持不变。小圆越小，分子越接近这个点的函数值。而一除以泽塔减泽塔零，绕小圆一圈的积分正好是二派艾。"
+        subtitle: "缩小围道时积分保持不变，小圆上的分子趋近于内点值"
+        top_note: "两条围道之间，被积函数处处解析"
+        formulas: ['\oint_\gamma\frac{1}{\zeta-\zeta_0}\,d\zeta=2\pi i']
+      - id: formula_example
+        speech: "回到三次方的例子。把内点取在一，分母就是泽塔减一。原函数在一的值是一，因此这次的积分等于二派艾。"
+        subtitle: "内点取 1，函数值为 1，积分等于 2πi"
+        top_note: "一次分母对应函数值"
+        formulas: ['\oint_C\frac{\zeta^3}{\zeta-1}\,d\zeta=2\pi i']
+
+  - class_name: CauchyDerivativesScene
+    chapter_title: "高阶导数公式"
+    beats:
+      - id: derivative
+        speech: "在柯西积分公式里，把内点当作变量，保持围道固定。对内点求导一次，分母就从一次幂变成平方。求导恩次，分母是恩加一次幂，积分前还要乘恩的阶乘。"
+        subtitle: "求 n 阶导数，分母用 n + 1 次幂，系数含 n 的阶乘"
+        top_note: "固定围道，对内点 ζ₀ 求导"
+        formulas: ['f^{(n)}(\zeta_0)=\frac{n!}{2\pi i}\oint_C\frac{f(\zeta)}{(\zeta-\zeta_0)^{n+1}}\,d\zeta']
+      - id: derivative_example
+        speech: "如果分母是泽塔减一的三次方，就该用二阶导数。三次方的二阶导数在一处等于六，再除以二的阶乘。乘回二派艾，得到六派艾。"
+        subtitle: "三次分母用二阶导数，别漏掉除以 2!"
+        top_note: "同一算例：f(ζ) = ζ³，ζ₀ = 1"
+        formulas: ['\oint_C\frac{\zeta^3}{(\zeta-1)^3}\,d\zeta=\frac{2\pi i}{2!}\,f^{\prime\prime}(1)=6\pi i']
+      - id: recap
+        speech: "同一条围道，同一个分子。没有分母时，积分为零。一次分母读出函数值。三次分母读出二阶导数，再配上相应的系数。"
+        subtitle: "整函数闭路积分为零；一次读值；三次用二阶导数"
+        top_note: "同一路径 C，对比分母"
+        formulas: ['\oint_C\zeta^3\,d\zeta=0', '\oint_C\frac{\zeta^3}{\zeta-1}\,d\zeta=2\pi i', '\oint_C\frac{\zeta^3}{(\zeta-1)^3}\,d\zeta=6\pi i']

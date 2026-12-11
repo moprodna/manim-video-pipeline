@@ -70,14 +70,14 @@ async def _synth_edge_tts(text: str, out_mp3: Path, voice: str, rate: str) -> No
     await communicate.save(str(out_mp3))
 
 
-def _synth_windows_sapi_fallback(text: str, out_mp3: Path, ffmpeg_exe: str) -> None:
+def _synth_windows_sapi_fallback(text: str, out_mp3: Path, ffmpeg_exe: str, sapi_rate: int = 0) -> None:
     """离线兜底：使用 Windows 原生 System.Speech 合成 WAV 再转 MP3。"""
     tmp_wav = out_mp3.with_suffix(".wav")
     escaped = text.replace("'", "''")
     ps_script = (
         "Add-Type -AssemblyName System.Speech; "
         "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
-        "$s.Rate = 0; "
+        f"$s.Rate = {sapi_rate}; "
         f"$s.SetOutputToWaveFile('{str(tmp_wav)}'); "
         f"$s.Speak('{escaped}'); "
         "$s.Dispose();"
@@ -98,14 +98,29 @@ def _synth_windows_sapi_fallback(text: str, out_mp3: Path, ffmpeg_exe: str) -> N
         tmp_wav.unlink()
 
 
-def generate_episode_tts(spec: Dict[str, Any], audio_dir: Path, force: bool = False) -> Dict[str, Any]:
+# 三档节奏预设：解决快节奏刷题党与慢节奏精学党的矛盾
+PACING_PRESETS: Dict[str, Dict[str, Any]] = {
+    "fast": {"edge_rate": "+8%", "sapi_rate": 2, "breath_scale": 0.45},
+    "standard": {"edge_rate": "-5%", "sapi_rate": 0, "breath_scale": 1.0},
+    "slow": {"edge_rate": "-15%", "sapi_rate": -2, "breath_scale": 1.65},
+}
+
+
+def generate_episode_tts(
+    spec: Dict[str, Any],
+    audio_dir: Path,
+    force: bool = False,
+    pacing: str = "standard",
+) -> Dict[str, Any]:
     """为 Spec 中的所有 beat 生成语音并写出 durations.json。"""
     ffmpeg_exe = ensure_ffmpeg()
     audio_dir.mkdir(parents=True, exist_ok=True)
 
+    preset = PACING_PRESETS.get(pacing, PACING_PRESETS["standard"])
     tts_cfg = spec.get("tts", {})
     voice = tts_cfg.get("voice", "zh-CN-YunxiNeural")
-    rate = tts_cfg.get("rate", "-5%")  # 刻意微降语速，修复原片节奏过快问题
+    rate = preset["edge_rate"] if pacing != "standard" else tts_cfg.get("rate", preset["edge_rate"])
+    sapi_rate = int(preset["sapi_rate"])
     custom_map = tts_cfg.get("pronunciation_map", {})
 
     durations: Dict[str, float] = {}
@@ -124,7 +139,7 @@ def generate_episode_tts(spec: Dict[str, Any], audio_dir: Path, force: bool = Fa
                     asyncio.run(_synth_edge_tts(spoken_text, out_mp3, voice=voice, rate=rate))
                 except Exception:
                     engine_used = "windows-sapi-fallback"
-                    _synth_windows_sapi_fallback(spoken_text, out_mp3, ffmpeg_exe)
+                    _synth_windows_sapi_fallback(spoken_text, out_mp3, ffmpeg_exe, sapi_rate=sapi_rate)
 
             dur = probe_audio_duration(out_mp3, ffmpeg_exe)
             durations[beat_id] = dur
@@ -142,6 +157,7 @@ def generate_episode_tts(spec: Dict[str, Any], audio_dir: Path, force: bool = Fa
 
     payload = {
         "episode_id": spec.get("episode_id", "unknown"),
+        "pacing": pacing,
         "voice": voice,
         "rate": rate,
         "engine": engine_used,

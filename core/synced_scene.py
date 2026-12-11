@@ -71,7 +71,9 @@ class SyncedMathScene(MovingCameraScene):
         checkpoint_t = float(self.renderer.time) + 0.15
 
         remaining_speech = max(0.0, target_speech - elapsed)
-        total_wait = remaining_speech + max(0.0, breath_time)
+        breath_scale = float(os.environ.get("MVP_BREATH_SCALE", "1.0"))
+        effective_breath = max(0.0, breath_time * breath_scale)
+        total_wait = remaining_speech + effective_breath
         if total_wait > 0.05:
             self.wait(total_wait)
 
@@ -84,7 +86,7 @@ class SyncedMathScene(MovingCameraScene):
                 "checkpoint": round(min(checkpoint_t, end_t - 0.05), 3) if capture_checkpoint else None,
                 "end": round(end_t, 3),
                 "audio_duration": round(target_speech, 3),
-                "breath_time": round(breath_time, 3),
+                "breath_time": round(effective_breath, 3),
                 "note": note,
             }
         )
