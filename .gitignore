@@ -1,0 +1,10 @@
+﻿.venv/
+__pycache__/
+*.pyc
+build/
+media/
+.pytest_cache/
+*.mp4
+*.mp3
+*.wav
+demo_outputs/

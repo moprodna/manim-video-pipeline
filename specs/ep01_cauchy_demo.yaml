@@ -1,0 +1,106 @@
+episode_id: ep01_cauchy_demo
+title: "直观理解柯西定理与多连通割线手术（流水线演示集）"
+scene_file: "scenes/ep01_cauchy_demo.py"
+
+math_conventions:
+  primary_var: "z"
+
+tts:
+  voice: "zh-CN-YunxiNeural"
+  rate: "-5%"
+  pronunciation_map:
+    "柯西-黎曼": "柯西黎曼"
+    "f(z) = z^2": "f z 等于 z 平方"
+
+# SymPy 符号真值自动验算清单（渲染前强制过关，杜绝错公式上屏）
+math_checks:
+  - id: "cr_z_squared"
+    kind: "cauchy_riemann"
+    description: "验证 f(z) = z^2 = (x^2 - y^2) + i(2xy) 满足柯西-黎曼条件"
+    u: "x**2 - y**2"
+    v: "2*x*y"
+
+  - id: "power_int_n1"
+    kind: "contour_power_integral"
+    description: "验证 ∮ (z-a)^1 dz = 0"
+    n: 1
+    expected: "0"
+
+  - id: "power_int_neg1"
+    kind: "contour_power_integral"
+    description: "验证 ∮ (z-a)^(-1) dz = 2*pi*i"
+    n: -1
+    expected: "2*pi*I"
+
+  - id: "power_int_neg2"
+    kind: "contour_power_integral"
+    description: "验证 ∮ (z-a)^(-2) dz = 0"
+    n: -2
+    expected: "0"
+
+  - id: "sin_pole_limit"
+    kind: "limit"
+    description: "验证非代数极点极限 lim_{z->pi} (z-pi)/sin(z) = -1"
+    expr: "(z - pi) / sin(z)"
+    var: "z"
+    point: "pi"
+    expected: "-1"
+
+  - id: "sin_residue_0"
+    kind: "residue"
+    description: "验证 Res(1/sin(z), 0) = 1"
+    expr: "1 / sin(z)"
+    var: "z"
+    pole: "0"
+    expected: "1"
+
+scenes:
+  - class_name: "VectorFieldCauchyScene"
+    chapter_title: "向量场微元与柯西积分定理"
+    beats:
+      - id: "b01_grid_field"
+        speech: "把复变函数 f(z) = z^2 映射成复平面上的向量场，用对数压缩模长后，整个场的几何结构一目了然。"
+        subtitle: "把复变函数 f(z) = z² 映射成复平面向量场，对数压缩后结构一目了然"
+        top_note: "实部 u = x² - y²，虚部 v = 2xy，在全复平面解析"
+        formulas:
+          - "u + vi = f(x + yi)"
+          - "f(z) = z^2"
+
+      - id: "b02_sampling"
+        speech: "沿任意闭合路径做复积分，本质上是在同时统计向量场穿过边界的法向通量与沿边界的切向环量。"
+        subtitle: "沿闭合路径做复积分 = 同时统计法向通量（橙）与切向环量（黄）"
+        top_note: "∮ f(z)dz = ∮ (udx - vdy) + i ∮ (vdx + udy)"
+        formulas:
+          - "\\oint_l f(z)\\,\\mathrm{d}z = \\oint_l (u\\,\\mathrm{d}x - v\\,\\mathrm{d}y) + i\\oint_l (v\\,\\mathrm{d}x + u\\,\\mathrm{d}y)"
+
+      - id: "b03_green_zero"
+        speech: "根据格林公式与柯西-黎曼条件，区域内每个微元的散度与旋度都严格为零，因此闭合复积分恒等于零。"
+        subtitle: "格林公式 + 柯西-黎曼条件 ⇒ 内部散度与旋度全为零 ⇒ 闭合积分为 0"
+        top_note: "严格前提：f(z) 在单连通区域内部处处解析（无奇点）"
+        formulas:
+          - "\\oint_l f(z)\\,\\mathrm{d}z = 0"
+          - "\\frac{\\mathrm{d}}{\\mathrm{d}z}F(z) = f(z)"
+
+  - class_name: "BranchCutResidueScene"
+    chapter_title: "多孔洞割线手术与留数核心"
+    beats:
+      - id: "b04_singularities"
+        speech: "如果围道内部存在三个奇点，我们可以用圆、正方形、三角形等任意形状的小回路把它们分别隔离起来。"
+        subtitle: "围道内存在奇点时，用圆、方、三角等任意小回路将奇点分别隔离"
+        top_note: "刻意采用三种不同几何形状，强调积分与小回路形状无关"
+        formulas: []
+
+      - id: "b05_csg_cut"
+        speech: "从外围道切入三条双向割线连通内部小圈，当割线宽度无限收窄至重合，正反路径相互抵消，大积分就等价于三个小回路积分之和。"
+        subtitle: "双向割线收窄重合后正反抵消，外围道积分等价于内部小回路之和"
+        top_note: "多连通域柯西定理：拓扑等价转化为局部绕奇点积分"
+        formulas:
+          - "\\oint_l f(z)\\,\\mathrm{d}z = \\sum_{k=1}^{3} \\oint_{l_k} f(z)\\,\\mathrm{d}z"
+
+      - id: "b06_residue_core"
+        speech: "再把每个奇点附近展开成幂级数，只有负一次幂项的闭合积分存活下来等于 2πi，系数 c_-1 就是留数的真正本质。"
+        subtitle: "级数展开后仅 (z-a)⁻¹ 项存活为 2πi，唯一留下的系数 c₋₁ 就是留数"
+        top_note: "自然衔接下一集：泰勒展式与洛朗展式"
+        formulas:
+          - "\\oint_l (z-a)^n\\,\\mathrm{d}z = \\begin{cases} 0 & n \\neq -1 \\\\ 2\\pi i & n = -1 \\end{cases}"
+          - "\\oint_l g(z)\\,\\mathrm{d}z = 2\\pi i\\, c_{-1}"
