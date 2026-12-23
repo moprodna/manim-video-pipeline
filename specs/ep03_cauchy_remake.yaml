@@ -1,0 +1,138 @@
+episode_id: ep03_cauchy_remake
+title: "从闭路积分到高阶导数"
+scene_file: "scenes/ep03_cauchy_remake.py"
+
+# 参考《第3章 复变函数的积分》PDF 第 40、87–89、108–112 页。
+tts:
+  voice: "zh-CN-YunxiNeural"
+
+math_checks:
+  - id: antiderivative
+    kind: equality
+    description: "三次多项式的原函数"
+    lhs: "diff(z**4 / 4, z)"
+    rhs: "z**3"
+  - id: circle_kernel
+    kind: contour_power_integral
+    description: "小圆上一次分母的积分"
+    n: -1
+    expected: "2*pi*I"
+  - id: differentiate_kernel
+    kind: equality
+    description: "固定积分变量，对内点求一阶导数"
+    lhs: "diff(1 / (z - a), a)"
+    rhs: "1 / (z - a)**2"
+  - id: polynomial_derivative
+    kind: equality
+    description: "三次多项式的二阶导数"
+    lhs: "diff(z**3, z, 2)"
+    rhs: "6*z"
+  - id: analytic_integrand
+    kind: residue
+    description: "同一算例：z^3 在 z=1 没有留数"
+    expr: "z**3"
+    var: "z"
+    pole: "1"
+    expected: "0"
+  - id: function_value
+    kind: residue
+    description: "同一算例：一次分母对应函数在 1 处的值"
+    expr: "z**3 / (z - 1)"
+    var: "z"
+    pole: "1"
+    expected: "1"
+  - id: second_derivative
+    kind: residue
+    description: "同一算例：三次分母对应二阶导数除以 2!"
+    expr: "z**3 / (z - 1)**3"
+    var: "z"
+    pole: "1"
+    expected: "3"
+
+scenes:
+  - class_name: CauchyTheoremScene
+    chapter_title: "柯西积分定理"
+    beats:
+      - id: hook
+        speech: "在实变积分里，有原函数时，定积分只看上下限。沿复平面走一圈，起点和终点重合。这个思路什么时候还能用？"
+        subtitle_cues:
+          - {start: 0.007981, text: "在实变积分里，有原函数时，定积分只看上下限。"}
+          - {start: 0.442139, text: "沿复平面走一圈，起点和终点重合。"}
+          - {start: 0.765363, text: "这个思路什么时候还能用？"}
+        top_note: "从微积分基本定理出发"
+        formulas: ['\int_a^b F^{\prime}(x)\,dx=F(b)-F(a)']
+      - id: theorem
+        speech: "先看柯西积分定理。沿着逆时针闭曲线走一圈。如果被积函数在曲线上、曲线内部，以及它们附近都解析，那么沿这条曲线的积分等于零。"
+        subtitle_cues:
+          - {start: 0.007220, text: "先看柯西积分定理。"}
+          - {start: 0.168953, text: "沿着逆时针闭曲线走一圈。"}
+          - {start: 0.378339, text: "如果被积函数在曲线上、曲线内部，以及它们附近都解析，那么沿这条曲线的积分等于零。"}
+        top_note: "C 为逆时针、分段光滑的简单闭曲线"
+        formulas: ['\oint_C f(\zeta)\,d\zeta=0']
+      - id: theorem_example
+        speech: "例如，把函数取为泽塔的三次方。它在整个复平面都解析，所以沿这条曲线的积分是零。接下来，给它加一个分母，情况就变了。"
+        subtitle_cues:
+          - {start: 0.007728, text: "例如，把函数取为 ζ³。"}
+          - {start: 0.290572, text: "它在整个复平面都解析，所以沿这条曲线的积分是零。"}
+          - {start: 0.669243, text: "接下来，给它加一个分母，情况就变了。"}
+        top_note: "本集算例统一取 f(ζ) = ζ³"
+        formulas: ['\oint_C \zeta^3\,d\zeta=0', 'F(\zeta)=\zeta^4/4']
+
+  - class_name: CauchyFormulaScene
+    chapter_title: "柯西积分公式"
+    beats:
+      - id: formula
+        speech: "现在，在围道内部选一个点，记作泽塔零。把原函数除以泽塔减泽塔零。只要原函数满足同样的解析条件，沿边界积分，再除以二派艾，就能得到原函数在这个点的值。"
+        subtitle_cues:
+          - {start: 0.006154, text: "现在，在围道内部选一个点，记作 ζ₀。"}
+          - {start: 0.291692, text: "把原函数除以 ζ − ζ₀。"}
+          - {start: 0.474462, text: "只要原函数满足同样的解析条件，沿边界积分，再除以 2πi，就能得到原函数在这个点的值。"}
+        top_note: "ζ₀ 必须在 C 内部，C 取逆时针方向"
+        formulas: ['f(\zeta_0)=\frac{1}{2\pi i}\oint_C\frac{f(\zeta)}{\zeta-\zeta_0}\,d\zeta']
+      - id: formula_why
+        speech: "为什么会出现二派艾？把大围道缩成围绕这个点的小圆，积分保持不变。小圆越小，分子越接近这个点的函数值。而一除以泽塔减泽塔零，绕小圆一圈的积分正好是二派艾。"
+        subtitle_cues:
+          - {start: 0.006020, text: "为什么会出现 2πi？"}
+          - {start: 0.122216, text: "把大围道缩成围绕这个点的小圆，积分保持不变。"}
+          - {start: 0.384106, text: "小圆越小，分子越接近这个点的函数值。"}
+          - {start: 0.623721, text: "而 1/(ζ − ζ₀) 绕小圆一圈的积分正好是 2πi。"}
+        top_note: "两条围道之间，被积函数处处解析"
+        formulas: ['\oint_\gamma\frac{1}{\zeta-\zeta_0}\,d\zeta=2\pi i', '\zeta=\zeta_0+r e^{it},\quad 0\le t\le 2\pi']
+      - id: formula_example
+        speech: "回到三次方的例子。把内点取在一，分母就是泽塔减一。原函数在一的值是一，因此这次的积分等于二派艾。"
+        subtitle_cues:
+          - {start: 0.008718, text: "回到三次方的例子。"}
+          - {start: 0.176983, text: "把内点取在 1，分母就是 ζ − 1。"}
+          - {start: 0.515257, text: "原函数在 1 的值是 1，因此这次的积分等于 2πi。"}
+        top_note: "一次分母对应函数值"
+        formulas: ['\oint_C\frac{\zeta^3}{\zeta-1}\,d\zeta=2\pi i', 'f(1)=1']
+
+  - class_name: CauchyDerivativesScene
+    chapter_title: "高阶导数公式"
+    beats:
+      - id: derivative
+        speech: "保持围道固定，让内点在内部小范围移动。这时分母始终远离零，可以在积分号内求导。求导一次，分母变成平方。求导恩次，分母变成恩加一次幂，分子多出恩的阶乘。"
+        subtitle_cues:
+          - {start: 0.005731, text: "保持围道固定，让内点在内部小范围移动。"}
+          - {start: 0.241261, text: "这时分母始终远离零，可以在积分号内求导。"}
+          - {start: 0.508309, text: "求导一次，分母变成平方。"}
+          - {start: 0.679656, text: "求导 n 次，分母变成 n + 1 次幂，分子多出 n!。"}
+        top_note: "固定围道。内点附近到边界保持正距离"
+        formulas: ['f^{(n)}(\zeta_0)=\frac{n!}{2\pi i}\oint_C\frac{f(\zeta)}{(\zeta-\zeta_0)^{n+1}}\,d\zeta', '\frac{\partial}{\partial\zeta_0}\frac{1}{\zeta-\zeta_0}=\frac{1}{(\zeta-\zeta_0)^2}']
+      - id: derivative_example
+        speech: "如果分母是泽塔减一的三次方，就该用二阶导数。三次方的二阶导数在一处等于六，再除以二的阶乘。乘回二派艾，得到六派艾。"
+        subtitle_cues:
+          - {start: 0.007819, text: "如果分母是 (ζ − 1)³，就该用二阶导数。"}
+          - {start: 0.363565, text: "ζ³ 的二阶导数在 1 处等于 6，再除以 2!。"}
+          - {start: 0.751368, text: "乘回 2πi，得到 6πi。"}
+        top_note: "同一算例：f(ζ) = ζ³，ζ₀ = 1"
+        formulas: ['\oint_C\frac{\zeta^3}{(\zeta-1)^3}\,d\zeta=\frac{2\pi i}{2!}\,f^{\prime\prime}(1)=6\pi i', 'f^{\prime\prime}(\zeta)=6\zeta,\qquad f^{\prime\prime}(1)=6']
+      - id: recap
+        speech: "同一条围道，同一个分子。三次多项式在整个围道内解析，积分为零。一次分母读出函数值。三次分母读出二阶导数，再配上相应的系数。"
+        subtitle_cues:
+          - {start: 0.006645, text: "同一条围道，同一个分子。"}
+          - {start: 0.184718, text: "三次多项式在整个围道内解析，积分为零。"}
+          - {start: 0.492359, text: "一次分母读出函数值。"}
+          - {start: 0.667110, text: "三次分母读出二阶导数，再配上相应的系数。"}
+        top_note: "同一路径 C，对比分母"
+        formulas: ['\oint_C\zeta^3\,d\zeta=0', '\oint_C\frac{\zeta^3}{\zeta-1}\,d\zeta=2\pi i', '\oint_C\frac{\zeta^3}{(\zeta-1)^3}\,d\zeta=6\pi i']

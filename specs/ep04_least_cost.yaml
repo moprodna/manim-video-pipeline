@@ -1,0 +1,186 @@
+episode_id: ep04_least_cost
+title: "最小元素法：先选路线，再定运量"
+scene_file: scenes/ep04_least_cost.py
+
+# 《运筹学期末复习（224页·轻量版）》第 75、77、81–83、88、92、211–212 页。
+tts:
+  voice: zh-CN-YunxiNeural
+  trim_trailing_silence: true
+  two_pass_loudness: true
+  pronunciation_map:
+    "8600元": "八千六百元"
+    "第211页": "第二百一十一页"
+    "单价为1": "单价为一"
+    "填1": "填一"
+    "两个2": "两个二"
+    "另一个2": "另一个二"
+
+# 按行列次序打破运价并列，先取 c_13。零基格坐标用教材的 1 起始下标。
+problems:
+  lesson:
+    costs: [[6, 3, 2, 5], [7, 5, 8, 4], [3, 2, 9, 7]]
+    supply: [5, 2, 3]
+    demand: [2, 3, 1, 4]
+    zero_basic: [3, 1]
+  exam:
+    costs: [[3, 11, 3, 10], [1, 9, 2, 8], [7, 4, 10, 5]]
+    supply: [7, 4, 9]
+    demand: [3, 6, 5, 6]
+
+math_checks:
+  - {id: balance, description: 例题产销平衡, lhs: "5+2+3", rhs: "2+3+1+4"}
+  - {id: tie, description: 两个最低单价均为二, lhs: "Min(6,3,2,5,7,5,8,4,3,2,9,7)", rhs: "2"}
+  - {id: x13, description: 第一行第三列, lhs: "Min(5,1)", rhs: "1"}
+  - {id: x32, description: 同时用尽产销, lhs: "Min(3,3)", rhs: "3"}
+  - {id: x24, description: 第二行第四列, lhs: "Min(2,4)", rhs: "2"}
+  - {id: x14, description: 第一行第四列, lhs: "Min(5-1,4-2)", rhs: "2"}
+  - {id: x11, description: 第一行第一列, lhs: "Min(5-1-2,2)", rhs: "2"}
+  - {id: basis, description: 五个正运量加一个零基格, lhs: "3+4-1", rhs: "5+1"}
+  - {id: lesson_cost, description: 例题总运费, lhs: "6*2+2*1+5*2+4*2+3*0+2*3", rhs: "38"}
+  - {id: lesson_loop, description: 调整两吨节省的费用, lhs: "38+2*(3-6+3-2)", rhs: "34"}
+  - {id: lesson_improved, description: 第九十二页方案, lhs: "3*2+2*1+5*2+4*2+3*2+2*1", rhs: "34"}
+  - {id: paper_balance, description: 往年题产销平衡, lhs: "7+4+9", rhs: "3+6+5+6"}
+  - {id: paper21, description: 第二行第一列, lhs: "Min(4,3)", rhs: "3"}
+  - {id: paper23, description: 第二行第三列, lhs: "Min(4-3,5)", rhs: "1"}
+  - {id: paper13, description: 第一行第三列, lhs: "Min(7,5-1)", rhs: "4"}
+  - {id: paper32, description: 第三行第二列, lhs: "Min(9,6)", rhs: "6"}
+  - {id: paper34, description: 第三行第四列, lhs: "Min(9-6,6)", rhs: "3"}
+  - {id: paper14, description: 第一行第四列, lhs: "Min(7-4,6-3)", rhs: "3"}
+  - {id: paper_cost, description: 往年题初始运费（百元）, lhs: "3*4+10*3+1*3+2*1+4*6+5*3", rhs: "86"}
+  - {id: paper_yuan, description: 换算为元, lhs: "86*100", rhs: "8600"}
+  - {id: paper_improved, description: 第212页调整后（百元）, lhs: "3*5+10*2+1*3+8*1+4*6+5*3", rhs: "85"}
+
+scenes:
+  - class_name: FirstShipment
+    chapter_title: "最小元素法里的两个最小"
+    beats:
+      - id: stock
+        speech: "工厂有5吨货，商店只要1吨，最多能发几吨？"
+        formulas: ['A_1', 'B_3']
+      - id: capacity
+        speech: "最多发1吨，工厂还剩4吨，可以供给别的商店。"
+        formulas: ['\min(5,1)=1', '5-1=4']
+      - id: rule
+        speech: "最小元素法要比两次，选路线看单价，定运量看供需。"
+        top_note: "先求初始方案，aᵢ 和 bⱼ 分别表示剩余产量和需求"
+        formulas: ['\min c_{ij}', 'x_{ij}=\min(a_i,b_j)']
+
+  - class_name: FillTable
+    chapter_title: "课件例题：按最低运价分配"
+    beats:
+      - id: read
+        speech: "表里每一行是一个产地，每一列是一个销地。"
+        top_note: "课件第 77、83 页 · 三家饮料厂向四个销地供货"
+        formulas: ['A_1','A_2','A_3','B_1','B_2','B_3','B_4']
+      - id: balance
+        speech: "右边的产量和下方的需求，各是10吨，产销平衡。"
+        top_note: "产大于销时补虚拟销地，产小于销时补虚拟产地"
+        formulas: ['5+2+3=10', '2+3+1+4=10']
+      - id: tie
+        speech: "先找最低单位运价。两个2并列，可以任选一格。"
+        formulas: ['c_{13}=c_{32}=2']
+      - id: pick
+        speech: "照课件，先选第一行第三列。这里的2是每吨运费。"
+        formulas: ['A_1 \longrightarrow B_3','c_{13}=2']
+      - id: fill13
+        speech: "产地能发5吨，销地只要1吨，所以圈里填1。"
+        formulas: ['\min(5,1)=1','x_{13}=1','5-1=4','1-1=0']
+      - id: cut3
+        speech: "第三列的需求已经满足，划去这列。第一行还剩4吨。"
+        formulas: ['b_3=0','a_1=4']
+      - id: fill32
+        speech: "另一个2在第三行第二列。供需各3吨，就发3吨。"
+        formulas: ['\min(3,3)=3','x_{32}=3','3-3=0']
+      - id: exhausted
+        speech: "这次一行一列同时归零，稍后要检查基格够不够。"
+        top_note: "余量为零的行和列退出后续的正运量分配"
+        formulas: ['a_3=b_2=0']
+      - id: pick24
+        speech: "只看还亮着的四格，最低单价是第二行第四列的4。"
+        formulas: ['\min(6,5,7,4)=4']
+      - id: fill24
+        speech: "第二行只剩2吨，全部运出，划去这一行。"
+        top_note: "余产归零划行，余需归零划列，下一轮只比较剩下的格子"
+        formulas: ['\min(2,4)=2','x_{24}=2','2-2=0','4-2=2']
+      - id: fill14
+        speech: "只剩第一行。先走单价为5的路线，补齐第四列的2吨。"
+        formulas: ['\min(4,2)=2','x_{14}=2','4-2=2','2-2=0']
+      - id: fill11
+        speech: "最后2吨送到第一列，所有产地和销地的余量都清零了。"
+        formulas: ['\min(2,2)=2','x_{11}=2','2-2=0']
+
+  - class_name: ZeroBasic
+    chapter_title: "为什么要在第三行第一列补零"
+    beats:
+      - id: count
+        speech: "数一数，只有5个格子发了货。课件为什么还圈了个零？"
+        top_note: "表边恢复原始产量和销量，方便核对行列和"
+        formulas: ['5']
+      - id: missing
+        speech: "三行四列需要6个基格。刚才同时归零，少了一格。"
+        top_note: "正运量格数少于基格数，称为退化"
+        formulas: ['m+n-1', '3+4-1=6', '6-5=1']
+      - id: groups
+        speech: "把发过货的两地连起来，第三个产地和第二个销地单独成组。"
+        formulas: ['A_3','B_2']
+      - id: link
+        speech: "补零要选能连通两组，又不会形成闭回路的空格。"
+        formulas: ['A_3 \longrightarrow B_1']
+      - id: zero
+        speech: "课件在第三行第一列圈零。它占一个基格，运量为零。"
+        top_note: "圈零表示零基变量，空白格表示非基变量"
+        formulas: ['x_{31}=0']
+      - id: subtotal
+        speech: "每格单价乘以运量，按行相加，圈零这格费用也是零。"
+        formulas: ['6\times2+2\times1+5\times2=24','4\times2=8','3\times0+2\times3=6']
+      - id: cost
+        speech: "三行运费相加，初始方案的总运费是38。"
+        formulas: ['24+8+6=38']
+      - id: improve
+        speech: "每次都挑最便宜的路线，总运费就一定最低吗？"
+        formulas: ['38']
+      - id: exchange
+        speech: "两家工厂各改送2吨，供需没变，运费从38降到了34。"
+        top_note: "课件第 88–92 页 · 初始方案还需检验最优性"
+        formulas: ['2\times(6+2)=16','2\times(3+3)=12','38-4=34']
+
+  - class_name: ExamPractice
+    chapter_title: "往年题：独立求初始方案"
+    beats:
+      - id: practice
+        speech: "再看第211页的往年题。产量和需求都等于20。"
+        top_note: "往年题第（1）问 · 表内单位运价以百元计"
+        formulas: ['7+4+9=20','3+6+5+6=20']
+      - id: pause
+        speech: "可以先暂停，试着找出前两条路线，算算各运多少。"
+        formulas: ['x_{ij}=\min(a_i,b_j)']
+      - id: exam21
+        speech: "单价为1的格子在第二行第一列，先填3，划去第一列。"
+        formulas: ['\min(4,3)=3','x_{21}=3','4-3=1','3-3=0']
+      - id: exam23
+        speech: "第二行还剩1，送到单价为2的第三列，划去第二行。"
+        formulas: ['\min(1,5)=1','x_{23}=1','1-1=0','5-1=4']
+      - id: exam13
+        speech: "第一列已经划掉。两个3里，只能选第三列，填4。"
+        formulas: ['\min(7,4)=4','x_{13}=4','7-4=3','4-4=0']
+      - id: exam32
+        speech: "接下来选第三行第二列，单价是4，运量是6。"
+        formulas: ['\min(9,6)=6','x_{32}=6','9-6=3','6-6=0']
+      - id: exam34
+        speech: "只剩第四列，先走单价为5的路线，第三行发3。"
+        formulas: ['\min(3,6)=3','x_{34}=3','3-3=0','6-3=3']
+      - id: exam14
+        speech: "第一行再补3，正好有6个基格，供需全部满足。"
+        top_note: "最后一格同时归零是正常收尾，本题基格数已足够"
+        formulas: ['\min(3,3)=3','x_{14}=3','3-3=0']
+      - id: exam_rows
+        speech: "按行核算，三行的运费分别是42、5和39。"
+        formulas: ['3\times4+10\times3=42','1\times3+2\times1=5','4\times6+5\times3=39']
+      - id: exam_cost
+        speech: "合计86，题目用百元作单位，所以初始运费是8600元。"
+        top_note: "第（1）问 · 表中每个运费单位代表 100 元"
+        formulas: ['42+5+39=86','86\times100=8600']
+      - id: recap
+        speech: "选格看最低单价，填量取供需较小值，最后检查基格数。"
+        top_note: "第 212 页第（2）问经检验、调整后，最优运费为 8500 元"
+        formulas: ['x_{ij}=\min(a_i,b_j)','m+n-1=6']

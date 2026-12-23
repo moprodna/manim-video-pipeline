@@ -1,0 +1,114 @@
+* { box-sizing:border-box }
+:root {
+    --chalk:#eff2f3; --muted:#b6c3ce; --dim:#81929e; --line:#475259;
+    --blue:#71d3ff; --gold:#ffd07a; --mint:#89dfbd; --coral:#ff996e; --slate:#1b1c1f;
+    --math:Cambria, "Times New Roman", "Microsoft YaHei", sans-serif;
+}
+body { margin:0; background:var(--slate); color:var(--chalk); font:32px/1.6 "Microsoft YaHei UI","Microsoft YaHei",sans-serif }
+header {
+    position:absolute; left:86px; right:86px; top:112px; height:128px; display:flex;
+    align-items:center; justify-content:space-between; gap:36px; border-bottom:2px solid var(--line)
+}
+h1 {margin:0; font-size:64px; line-height:1.2; white-space:nowrap}
+header div {color:var(--muted); font-size:33px; white-space:nowrap}
+header b {font-weight:500; color:var(--mint)}
+header i {font-style:normal; padding-inline:18px; color:#718089}
+main {position:absolute;inset:274px 86px 174px; display:grid; grid-template-columns:1100px 1fr; gap:48px}
+section,aside {display:flex; justify-content:center; align-items:center; min-width:0}
+.board {display:flex; flex-direction:column; width:1100px; gap:23px; flex-shrink:0}
+aside {border-left:2px solid var(--line); padding-left:44px; flex-direction:column; align-items:stretch}
+#proof {display:flex; flex-direction:column; gap:35px; transform-origin:left center}
+#given {font-size:35px; line-height:1.6; text-wrap:pretty}
+#eq {font:600 48px/1.55 var(--math); color:var(--gold); text-wrap:balance}
+#hint {color:var(--mint); font-size:32px; border-top:1px solid var(--line); padding-top:28px; text-wrap:pretty}
+#hint:empty, .strip:empty {display:none}
+#eq div {white-space:nowrap; width:fit-content}
+.scroll {border-block:2px solid #65737c}
+table {border-spacing:0; border-collapse:separate; text-align:center; width:100%; white-space:nowrap; color:var(--chalk); font:600 42px/1.25 var(--math)}
+td,th {height:91px; padding:5px 10px; position:relative; border-bottom:1.6px solid var(--line); border-right:1.6px solid var(--line)}
+tbody tr:last-child>* {border-bottom:none}
+tr>*:last-child {border-right:none}
+th {font:500 34px/1.35 "Microsoft YaHei"; color:#d1dae2; background:#24292e}
+.dense {font-size:37px}
+.simplex th, .dense th {font:600 37px/1.2 var(--math)}
+.simplex sub {font-size:70%}
+.z {color:var(--mint); background:#202f30}
+.good,.zero {color:var(--mint); background:#213d36}
+.hot,.focus {background:#413828; color:var(--gold)}
+.neg {color:var(--coral); background:#402e29}
+.pivot {background:#236858; color:#fff; box-shadow:inset 0 0 0 3px var(--mint)}
+.pale {color:#81929e}
+.datum {display:flex; align-items:center; justify-content:center; width:100%; height:100%; background:none; color:inherit; font:inherit; border:0; padding:0}
+.circled {color:var(--blue); background:#203540}
+.circled .datum:after,.crossed .datum:after {content:""; position:absolute; width:58px; height:58px; border:3px solid currentColor; border-radius:50%}
+.crossed {color:#8597a8}
+.crossed .datum:after {height:3px; border:none; background:#8b9fab; transform:rotate(53deg)}
+.hor:before,.vert:after {content:""; position:absolute; background:var(--gold); opacity:.75; pointer-events:none}
+.hor:before {left:0; right:0; top:50%; height:4px}
+.vert:after {top:0; bottom:0; width:4px; left:50%}
+.assign .datum {z-index:1}
+.words {font:500 32px/1.4 "Microsoft YaHei"}
+.words tr>*:last-child {white-space:normal}
+.words th,.words td {height:76px}
+.dp th,.dp td {height:67px}
+.dp th {font-size:30px}
+.dp {font-size:34px}
+.freight .datum {position:absolute; inset:0}
+.freight td:has(.datum) {min-width:116px; height:111px}
+.freight th, .freight td:not(:has(.datum)) {height:76px}
+.freight small,.freight i,.freight em {position:absolute; font:600 32px/1 var(--math)}
+.freight small {top:8px; left:12px; color:var(--gold)}
+.freight i,.freight em {right:12px; bottom:9px; color:var(--mint)}
+.freight strong {border:3px solid var(--blue); color:var(--blue); border-radius:50%; width:59px; height:59px; display:grid; place-items:center; font-size:35px}
+.freight .neg em, .freight .neg i {color:var(--coral)}
+.closed {background:linear-gradient(155deg, transparent 49%,#47535a 49.6%,#47535a 50.4%,transparent 51%) #212629}
+.closed small {color:#90a0a7}
+.ord {position:absolute; right:8px; top:6px; color:var(--slate); background:var(--chalk); border-radius:50%; width:28px;font:600 21px/28px "Microsoft YaHei"}
+.pair {display:grid; grid-template-columns:1fr 1fr; align-items:center; gap:24px}
+.pair>div {min-width:0}
+.pair>div+div {padding-left:22px; border-left:1px solid var(--line)}
+.pair th,.pair td {padding:4px 6px; min-width:40px; font-size:27px; height:76px}
+.pair .circled .datum:after {height:42px;width:42px}
+.formula {display:flex; flex-direction:column; gap:16px; font:500 44px/1.55 var(--math); color:#dbe6ef; padding-left:32px; border-left:4px solid #488f83}
+.formula b,.formula em {color:var(--mint); font-style:normal}
+.pair .formula {font-size:34px; padding:0; border:0; gap:12px}
+.lab {display:flex; justify-content:space-between; color:var(--muted); font-size:27px; flex-wrap:wrap}
+.lab strong {font-size:31px;color:var(--mint)}
+.pair .lab {margin-bottom:20px}
+.strip {color:var(--muted); line-height:1.5; font-size:30px; text-align:center; text-wrap:balance}
+.art {display:block; width:100%; max-height:522px; margin:auto; overflow:visible}
+.art[aria-label*="分枝定界"] {max-height:556px}
+.art[aria-label*="分枝定界"] text {font-size:17px}
+.art text {font-family:var(--math); font-weight:600; fill:#eaf2f5}
+.art .muted {fill:#aabfc7}
+.art .blue {fill:var(--blue)}
+.art .red {fill:var(--coral)}
+.art .teal {fill:var(--mint)}
+.art .white {fill:#fff}
+.ln,.gridline,.rule,.moveline,.bestedge,.branch,.edge,.cutline {stroke:#adbec7; stroke-width:2; fill:none; stroke-linecap:round}
+.gridline {stroke:#374045; stroke-width:1}
+.feasible {fill:#285849cc; stroke:var(--mint); stroke-width:2}
+.rule {stroke:var(--blue)}
+.moveline,.cutline {stroke:var(--coral); stroke-dasharray:7 5; stroke-width:3}
+.bestedge {stroke:var(--coral); stroke-width:5}
+.dot {fill:var(--mint)}
+.redDot {fill:var(--coral)}
+.excluded {fill:#d56e4259}
+.mutedarea {fill:#3e464e; stroke:#72848b}
+.box,.basePoint,.paper {fill:#222c32; stroke:#7f9aab; stroke-width:1.8}
+.paper {fill:var(--slate); stroke:none}
+.branch {stroke:#93acb7}
+.winner,.fixed {fill:#22705e; stroke:var(--mint); stroke-width:1.6}
+.currentNode {fill:#59462d; stroke:var(--gold); stroke-width:2}
+.outside,.prune {fill:#462f26; stroke:var(--coral); stroke-width:1.5}
+.arc {color:#adc2cf}
+.edge {stroke:currentColor; stroke-width:2.35}
+.arc .triangle,.arc .weight {fill:currentColor}
+.tagBG {fill:var(--slate)}
+.arc.chosen {color:var(--mint)}
+.arc.backwards,.arc.divide {color:var(--coral)}
+.chosen .edge,.backwards .edge,.divide .edge {stroke-width:4.5}
+.chosen .tagBG {fill:#173a34}
+.backwards .tagBG,.divide .tagBG {fill:#482e28}
+.backwards .edge {stroke-dasharray:9 5}
+.art .tagDistance {paint-order:stroke; stroke:var(--slate); stroke-width:4px; stroke-linejoin:round}

@@ -1,0 +1,189 @@
+episode_id: ep03_cauchy_refined
+title: "同一条圆周，三个积分"
+scene_file: "scenes/ep03_cauchy_refined.py"
+
+# 《第3章 复变函数的积分》第 40、87–89、108–112 页。用 z 作积分变量，a 作内点。
+tts:
+  voice: "zh-CN-YunxiNeural"
+  trim_trailing_silence: true
+  two_pass_loudness: true
+  pronunciation_map:
+    "2πi": "二派艾"
+    "6πi": "六派艾"
+    "2π": "二派"
+    "z³": "z 的三次方"
+    "6z": "六倍的 z"
+    "z − 1": "z 减一"
+    "n + 1": "恩加一"
+    "n!": "恩的阶乘"
+    "n 次": "恩次"
+
+math_checks:
+  - id: primitive
+    kind: equality
+    description: "多项式原函数"
+    lhs: "diff(z**4 / 4, z)"
+    rhs: "z**3"
+  - id: polynomial_integral
+    kind: contour_power_integral
+    description: "圆上的三次多项式积分"
+    n: 3
+    expected: "0"
+  - id: simple_pole
+    kind: residue
+    description: "一次分母在内点的系数"
+    expr: "z**3 / (z-1)"
+    pole: "1"
+    expected: "1"
+  - id: circle_differential
+    kind: equality
+    description: "小圆的参数微分除以半径向量"
+    lhs: "diff(1+r*exp(I*theta), theta)/(r*exp(I*theta))"
+    rhs: "I"
+  - id: small_circle_limit
+    kind: limit
+    description: "小圆上分子的极限"
+    expr: "(1+r*exp(I*theta))**3"
+    var: "r"
+    point: "0"
+    expected: "1"
+  - id: simple_kernel
+    kind: contour_power_integral
+    description: "逆时针绕内点一圈"
+    n: -1
+    expected: "2*pi*I"
+  - id: first_kernel
+    kind: equality
+    description: "对内点求一次导数"
+    lhs: "diff(1/(z-a), a)"
+    rhs: "1/(z-a)**2"
+  - id: second_kernel
+    kind: equality
+    description: "对内点求两次导数"
+    lhs: "diff(1/(z-a), a, 2)"
+    rhs: "2/(z-a)**3"
+  - id: kernel_recurrence
+    kind: equality
+    description: "从 n 阶到 n+1 阶的系数与幂次"
+    lhs: "diff(factorial(n)/(z-a)**(n+1), a)"
+    rhs: "factorial(n+1)/(z-a)**(n+2)"
+  - id: polynomial_first
+    kind: equality
+    description: "三次多项式一阶导数"
+    lhs: "diff(z**3, z)"
+    rhs: "3*z**2"
+  - id: polynomial_second
+    kind: equality
+    description: "三次多项式二阶导数"
+    lhs: "diff(z**3, z, 2)"
+    rhs: "6*z"
+  - id: third_power_integral
+    kind: equality
+    description: "三次分母算例用留数交叉核验"
+    lhs: "2*pi*I*residue(z**3/(z-1)**3,z,1)"
+    rhs: "2*pi*I*diff(z**3,z,2).subs(z,1)/factorial(2)"
+  - id: third_power_value
+    kind: equality
+    description: "二阶导数除以阶乘后的积分值"
+    lhs: "2*pi*I*6/factorial(2)"
+    rhs: "6*pi*I"
+
+scenes:
+  - class_name: ClosedPath
+    chapter_title: "柯西积分定理"
+    beats:
+      - id: endpoints
+        speech: "有了原函数，定积分就能用两个端点的函数值来算。"
+        formulas: ['\int_a^b F^{\prime}(x)\,\mathrm{d}x', '= F(b)-F(a)']
+      - id: return_trip
+        speech: "走一圈回到起点，积分就一定是零吗？"
+        top_note: "以下都沿圆周 C 逆时针走一圈"
+        formulas: ['\oint_C f(z)\,\mathrm{d}z', '\overset{?}{=}\,0', 'C:\ |z|=2']
+      - id: check_disk
+        speech: "要用柯西积分定理，先检查整条曲线和它围住的区域。"
+        top_note: "一般情形取分段光滑的简单闭曲线 C"
+        formulas: ['\oint_C f(z)\,\mathrm{d}z']
+      - id: contraction
+        speech: "如果被积函数在这片闭区域的邻域内解析，积分就是零。"
+        formulas: ['\oint_C f(z)\,\mathrm{d}z', '=0']
+      - id: polynomial
+        speech: "比如 z³ 处处解析，沿这个圆周积分就得到零。"
+        formulas: ['f(z)=z^3', 'F(z)=\frac{z^4}{4}', &plain '\oint_C z^3\,\mathrm{d}z', &zero '=0']
+      - id: change
+        speech: "给它添上分母 z − 1，圆内就出现了一个奇点。"
+        formulas: [&simple '\oint_C \frac{z^3}{z-1}\,\mathrm{d}z', 'z=1', '=\;?']
+
+  - class_name: BoundaryValue
+    chapter_title: "柯西积分公式"
+    beats:
+      - id: deform
+        speech: "把围道缩成绕着奇点的小圆，积分值保持不变。"
+        top_note: "两条围道之间被积函数解析，两圈均取逆时针方向"
+        formulas: [*simple, '=\oint_{\gamma_r}\frac{z^3}{z-1}\,\mathrm{d}z', '\gamma_r']
+      - id: rotate
+        speech: "放大小圆，看半径转过的角度，从零一直到 2π。"
+        top_note: "小圆以 1 为圆心，半径满足 0 < r < 1"
+        formulas: ['z=1+r e^{i\theta}', '0\leq\theta\leq 2\pi', 'r', '\gamma_r:\ |z-1|=r']
+      - id: cancel
+        speech: "把微分写出来，分子分母就能约掉同一个因子。"
+        formulas: ['\frac{\mathrm{d}z}{z-1}', 'i', 'r e^{i\theta}', '\mathrm{d}\theta', '=i\,\mathrm{d}\theta']
+      - id: limit
+        speech: "半径越小，圆上的点越靠近一，分子 z³ 也趋近于一。"
+        formulas: ['r\to 0', 'z^3=(1+r e^{i\theta})^3', '\longrightarrow 1', '\frac{z^3}{z-1}\,\mathrm{d}z=i\,z^3\,\mathrm{d}\theta']
+      - id: one_turn
+        speech: "于是只要把虚数单位对角度积分一圈，就得到 2πi。"
+        formulas: [*simple, '=i\int_0^{2\pi}\mathrm{d}\theta', &value '=2\pi i']
+      - id: general_value
+        speech: "把 1 换成任意内点 a，分子换成解析函数 f。"
+        top_note: &regular "f 在 C 及其内部的邻域内解析，a 在 C 内部"
+        formulas: ['\oint_C\frac{f(z)}{z-a}\,\mathrm{d}z', '=2\pi i\,f(a)']
+      - id: recover
+        speech: "柯西积分公式告诉我们，边界上的函数值决定了内点的值。"
+        top_note: *regular
+        formulas: [&at_a 'f(a)', &formula '=\frac{1}{2\pi i}\oint_C\frac{f(z)}{z-a}\,\mathrm{d}z']
+
+  - class_name: HigherDerivatives
+    chapter_title: "高阶导数公式"
+    beats:
+      - id: move_point
+        speech: "现在固定围道，让内点 a 在里面小范围移动。"
+        top_note: *regular
+        formulas: [*at_a, *formula]
+      - id: separation
+        speech: "只要和边界保持正距离，就可以在积分号内对内点求导。"
+        formulas: ['|z-a|\ge d>0', 'z\in C', 'd']
+      - id: first
+        speech: "对内点求一次导数，分母从一次幂变成平方。"
+        formulas: ['\frac{1}{z-a}', '\frac{1}{(z-a)^2}', '\frac{\mathrm{d}}{\mathrm{d}a}']
+      - id: second
+        speech: "再求一次导数，分母变成立方，分子多出系数二。"
+        formulas: ['\frac{2}{(z-a)^3}', '\frac{\mathrm{d}}{\mathrm{d}a}']
+      - id: nth
+        speech: "求导 n 次，幂次升到 n + 1，系数是 n!。"
+        top_note: "n 为正整数，求导时固定积分变量 z"
+        formulas: ['f^{(n)}(a)', '=\frac{n!}{2\pi i}\oint_C\frac{f(z)}{(z-a)^{n+1}}\,\mathrm{d}z']
+      - id: solve
+        speech: "反过来求积分，就要除以这个阶乘。"
+        formulas: ['\oint_C\frac{f(z)}{(z-a)^{n+1}}\,\mathrm{d}z', '=\frac{2\pi i}{n!}\,f^{(n)}(a)']
+      - id: identify
+        speech: "这道题的分母是三次幂，三减一，要用二阶导数。"
+        formulas: [&triple '\oint_C\frac{z^3}{(z-1)^3}\,\mathrm{d}z', 'n+1=3', 'n=2']
+      - id: substitute
+        speech: "z³ 求两次导得到 6z，代入一，结果是六。"
+        formulas: ['f(z)=z^3', 'f^{\prime}(z)=3z^2', 'f^{\prime\prime}(z)=6z', 'f^{\prime\prime}(1)=6']
+      - id: answer
+        speech: "六除以二的阶乘，再乘上 2πi，答案是 6πi。"
+        formulas: ['=\frac{2\pi i}{2!}\times 6', &result '=6\pi i']
+      - id: compare
+        speech: "同一条圆周，先检查解析性，再看分母的幂次。"
+        top_note: "沿 C 逆时针积分，f(z) = z³，F 是 f 的原函数"
+        formulas:
+          - *plain
+          - '=F(2)-F(2)'
+          - *zero
+          - *simple
+          - '=2\pi i\, f(1)'
+          - *value
+          - *triple
+          - '=\frac{2\pi i}{2!}\,f^{\prime\prime}(1)'
+          - *result
