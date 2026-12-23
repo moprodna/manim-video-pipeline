@@ -44,6 +44,8 @@ DEFAULT_MATH_PRONUNCIATION: List[Tuple[str, str]] = [
     (r"=", "等于"),
 ]
 
+FALLBACK_ENGINE = "windows-sapi-fallback"
+
 _SUBSCRIPT_DIGITS = str.maketrans("₀₁₂₃₄₅₆₇₈₉", "零一二三四五六七八九")
 
 # 三档节奏预设：解决快节奏刷题党与慢节奏精学党的矛盾
@@ -205,17 +207,21 @@ def _synth_http_api(text: str, out_mp3: Path, tts_cfg: Dict[str, Any], ffmpeg_ex
         tmp_raw.unlink(missing_ok=True)
 
 
+def _find_local_audio(beat_id: str, tts_cfg: Dict[str, Any]) -> Optional[Path]:
+    src_dir = Path(tts_cfg.get("local_dir", ""))
+    for ext in (".mp3", ".wav", ".m4a", ".flac"):
+        cand = src_dir / f"{beat_id}{ext}"
+        if cand.exists():
+            return cand
+    return None
+
+
 def _import_local_audio(beat_id: str, out_mp3: Path, tts_cfg: Dict[str, Any], ffmpeg_exe: str) -> None:
     """从本地真人录音目录按 beat_id 导入音频（支持 .mp3/.wav/.m4a/.flac）。"""
     src_dir = Path(tts_cfg.get("local_dir", ""))
     if not src_dir.exists():
         raise FileNotFoundError(f"找不到本地录音目录: {src_dir}")
-    found: Optional[Path] = None
-    for ext in (".mp3", ".wav", ".m4a", ".flac"):
-        cand = src_dir / f"{beat_id}{ext}"
-        if cand.exists():
-            found = cand
-            break
+    found = _find_local_audio(beat_id, tts_cfg)
     if not found:
         raise FileNotFoundError(f"本地录音目录 `{src_dir}` 缺少 `{beat_id}.(mp3|wav|m4a|flac)`")
     if found.suffix.lower() == ".mp3":
@@ -263,8 +269,12 @@ def generate_episode_tts(
     strict: bool = False,
     concurrency: int = 4,
     max_retries: int = 4,
+    trust_existing: bool = False,
 ) -> Dict[str, Any]:
-    """为 Spec 中的所有 beat 并发合成/缓存语音，写出 durations.json（含 word_timings）与 manifest.json。"""
+    """为 Spec 中的所有 beat 并发合成/缓存语音，写出 durations.json（含 word_timings）与 manifest.json。
+
+    `trust_existing=True` 会直接采用 manifest 未记录的同名 mp3，仅适用于 beat_id 已含文本哈希的调用方。
+    """
     ffmpeg_exe = ensure_ffmpeg()
     audio_dir.mkdir(parents=True, exist_ok=True)
 
@@ -291,13 +301,19 @@ def generate_episode_tts(
             beat_id = beat["id"]
             display_text = beat.get("speech", "").strip()
             spoken_text = beat.get("tts_override") or preprocess_for_tts(display_text, custom_map)
+            extra: Any = tts_cfg.get("http_api") or tts_cfg.get("local_dir")
+            if backend == "local_dir":
+                # 指纹包含录音内容，重录同名文件后缓存自动失效
+                source = _find_local_audio(beat_id, tts_cfg)
+                digest = hashlib.sha1(source.read_bytes()).hexdigest() if source else None
+                extra = {"dir": tts_cfg.get("local_dir"), "sha1": digest}
             fp = _beat_fingerprint(
                 backend=backend,
                 spoken_text=spoken_text,
                 voice=voice,
                 rate=rate,
                 trim_silence=trim_silence,
-                extra=tts_cfg.get("http_api") or tts_cfg.get("local_dir"),
+                extra=extra,
             )
             tasks_meta.append(
                 {
@@ -312,29 +328,40 @@ def generate_episode_tts(
 
     new_manifest: Dict[str, Any] = {}
     fallback_beats: List[str] = []
-    cache_hits = 0
+    results: Dict[str, Tuple[str, List[Dict[str, Any]], bool]] = {}
 
-    async def _run_all() -> Dict[str, Tuple[str, List[Dict[str, Any]], bool]]:
+    for item in tasks_meta:
+        bid = item["beat_id"]
+        out_mp3 = item["out_mp3"]
+        if force or not out_mp3.exists() or out_mp3.stat().st_size <= 512:
+            continue
+        cached = old_manifest.get(bid)
+        if cached and cached.get("fingerprint") == item["fingerprint"]:
+            engine = cached.get("engine", backend)
+            if engine == FALLBACK_ENGINE:
+                if strict:
+                    continue  # 严格模式不接受此前降级生成的离线语音
+                fallback_beats.append(bid)
+            results[bid] = (engine, cached.get("word_timings", []), True)
+            new_manifest[bid] = cached
+        elif trust_existing and not cached:
+            results[bid] = ("cached-existing", [], True)
+    cache_hits = len(results)
+
+    def _save_manifest() -> None:
+        manifest_path.write_text(json.dumps(new_manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    # 先作废即将重合成的旧条目：即使中途失败，磁盘上的 mp3 也不会与过期指纹对上
+    _save_manifest()
+
+    async def _run_all() -> None:
         sem = asyncio.Semaphore(max(1, concurrency))
-        results: Dict[str, Tuple[str, List[Dict[str, Any]], bool]] = {}
 
         async def _worker(item: Dict[str, Any]) -> None:
-            nonlocal cache_hits
             bid = item["beat_id"]
             out_mp3: Path = item["out_mp3"]
-            fp = item["fingerprint"]
-            cached = old_manifest.get(bid)
-
-            # 精确命中内容指纹缓存（同时兼容历史无 manifest 但文件已存在且未强制刷新的场景）
-            if not force and out_mp3.exists() and out_mp3.stat().st_size > 512:
-                if cached and cached.get("fingerprint") == fp:
-                    cache_hits += 1
-                    results[bid] = (cached.get("engine", backend), cached.get("word_timings", []), True)
-                    return
-                if not old_manifest and backend == "edge":
-                    cache_hits += 1
-                    results[bid] = ("cached-existing", [], True)
-                    return
+            if bid in results:
+                return
 
             if backend == "local_dir":
                 await asyncio.to_thread(_import_local_audio, bid, out_mp3, tts_cfg, ffmpeg_exe)
@@ -370,12 +397,20 @@ def generate_episode_tts(
                     )
                 await asyncio.to_thread(_synth_windows_sapi_fallback, item["spoken_text"], out_mp3, ffmpeg_exe, sapi_rate)
                 fallback_beats.append(bid)
-                results[bid] = ("windows-sapi-fallback", [], False)
+                results[bid] = (FALLBACK_ENGINE, [], False)
 
         await asyncio.gather(*(_worker(item) for item in tasks_meta))
-        return results
 
-    synth_results = asyncio.run(_run_all())
+    try:
+        asyncio.run(_run_all())
+    finally:
+        # 部分节拍失败时也登记已完成的，重跑只补缺口
+        for item in tasks_meta:
+            bid = item["beat_id"]
+            if bid in results and bid not in new_manifest:
+                engine, words, _ = results[bid]
+                new_manifest[bid] = {"fingerprint": item["fingerprint"], "engine": engine, "word_timings": words}
+        _save_manifest()
 
     durations: Dict[str, float] = {}
     word_timings: Dict[str, List[Dict[str, Any]]] = {}
@@ -385,12 +420,12 @@ def generate_episode_tts(
     for item in tasks_meta:
         bid = item["beat_id"]
         out_mp3: Path = item["out_mp3"]
-        engine, words, from_cache = synth_results[bid]
+        engine, words, from_cache = results[bid]
         engines_seen.append(engine)
 
-        cached = old_manifest.get(bid)
-        if from_cache and cached and cached.get("fingerprint") == item["fingerprint"] and "duration" in cached:
-            dur = float(cached["duration"])
+        entry = new_manifest[bid]
+        if from_cache and "duration" in entry:
+            dur = float(entry["duration"])
         else:
             dur = probe_audio_duration(out_mp3, ffmpeg_exe, trim_trailing_silence=trim_silence)
 
@@ -416,7 +451,7 @@ def generate_episode_tts(
             }
         )
 
-    manifest_path.write_text(json.dumps(new_manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    _save_manifest()
 
     primary_engine = engines_seen[0] if engines_seen else backend
     if fallback_beats:

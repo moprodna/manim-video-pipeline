@@ -68,6 +68,8 @@ def bundle_course(
     audio_inputs: List[str] = []
     audio_filters: List[str] = []
     audio_labels: List[str] = []
+    merged_words: Dict[str, List[Dict[str, Any]]] = {}
+    missing_audio: List[str] = []
     chapter_count = 0
     total_seconds = 0.0
     a_idx = 0
@@ -83,6 +85,10 @@ def bundle_course(
         ep_title = ep_cfg.get("title") or spec.get("title") or spec["episode_id"]
         scenes_in_ep = spec.get("scenes", [])
         ep_audio_path = bdir / "video" / "synced_voice.m4a"
+        durations_path = bdir / "audio" / "durations.json"
+        ep_words: Dict[str, List[Dict[str, Any]]] = {}
+        if durations_path.exists():
+            ep_words = json.loads(durations_path.read_text(encoding="utf-8")).get("word_timings", {})
         ep_offset = 0.0
 
         for sc in scenes_in_ep:
@@ -116,25 +122,36 @@ def bundle_course(
             concat_lines.append(f"file '{mp4_path.resolve().as_posix()}'")
             concat_lines.append(f"duration {exact_dur:.8f}")
 
+            # 每个场景都占满自己的时长：音频偏短或缺失时补静音，避免后续场景整体前移
+            lbl = f"a{chapter_count}"
             if ep_audio_path.exists():
                 audio_inputs.extend(["-i", str(ep_audio_path.resolve())])
-                lbl = f"a{a_idx}"
                 audio_filters.append(
-                    f"[{a_idx + 2}:a]aresample=48000,atrim=start={ep_offset:.6f}:duration={exact_dur:.6f},"
-                    f"asetpts=PTS-STARTPTS[{lbl}]"
+                    f"[{a_idx + 2}:a]aresample=48000,aformat=channel_layouts=stereo,"
+                    f"atrim=start={ep_offset:.6f}:duration={exact_dur:.6f},asetpts=PTS-STARTPTS,"
+                    f"apad,atrim=duration={exact_dur:.6f}[{lbl}]"
                 )
-                audio_labels.append(f"[{lbl}]")
                 a_idx += 1
+            else:
+                missing_audio.append(f"{spec['episode_id']}/{cls_name}")
+                audio_filters.append(f"anullsrc=r=48000:cl=stereo,atrim=duration={exact_dur:.6f}[{lbl}]")
+            audio_labels.append(f"[{lbl}]")
 
             unique_scene_name = f"S{chapter_count:03d}_{cls_name}"
+            # beat_id 只在单集内唯一，合并时加场景前缀防止跨集字幕互相覆盖
+            prefix = f"{unique_scene_name}:"
             sc_copy = dict(sc)
             sc_copy["class_name"] = unique_scene_name
             sc_copy["chapter_title"] = f"{ep_title} · {sc.get('chapter_title', cls_name)}"
+            sc_copy["beats"] = [{**b, "id": prefix + b["id"]} for b in sc.get("beats", [])]
             merged_spec["scenes"].append(sc_copy)
 
             rec_copy = dict(sc_rec)
             rec_copy["total_duration"] = exact_dur
+            rec_copy["beats"] = [{**r, "beat_id": prefix + r["beat_id"]} for r in sc_rec.get("beats", [])]
             merged_timeline["scenes"][unique_scene_name] = rec_copy
+            for b in sc.get("beats", []):
+                merged_words[prefix + b["id"]] = ep_words.get(b["id"], [])
 
             chapter_count += 1
             total_seconds += exact_dur
@@ -145,7 +162,9 @@ def bundle_course(
 
     concat_txt = out_dir / "concat.txt"
     concat_txt.write_text("\n".join(concat_lines) + "\n", encoding="utf-8")
-    sub_files = generate_subtitles_and_chapters(merged_spec, merged_timeline, out_dir / "subtitles")
+    sub_files = generate_subtitles_and_chapters(
+        merged_spec, merged_timeline, out_dir / "subtitles", word_timings=merged_words
+    )
 
     silent_mp4 = out_dir / "silent.mp4"
     silent_part = out_dir / "silent.part.mp4"
@@ -204,7 +223,7 @@ def bundle_course(
 
     final_mp4 = out_dir / "final.mp4"
     final_part = out_dir / "final.part.mp4"
-    if audio_labels:
+    if audio_inputs:
         concat_audio = f"{''.join(audio_labels)}concat=n={len(audio_labels)}:v=0:a=1[mix]"
         audio_filters.append(concat_audio)
         _run_ffmpeg(
@@ -279,6 +298,7 @@ def bundle_course(
         "chapter_count": chapter_count,
         "duration": round(total_seconds, 2),
         "encoder": resolved_enc,
+        "missing_audio": missing_audio,
     }
 
 

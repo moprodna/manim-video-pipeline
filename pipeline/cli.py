@@ -302,6 +302,11 @@ def cmd_bundle(args: argparse.Namespace) -> int:
     )
     console.print(f"  合集连播成片：{res['final']}")
     console.print(f"  章节时间轴：  {res['chapters']}")
+    if res["missing_audio"]:
+        console.print(
+            f"[bold yellow]警告：以下场景缺少 synced_voice.m4a，已用静音占位（请先对该集执行 mvp compose）："
+            f"{', '.join(res['missing_audio'])}[/bold yellow]"
+        )
     return 0
 
 

@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import json
+import re
+import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import yaml
+from manim import Rectangle, Square
 
 from core.pedagogy_ui import (
     make_countdown_bar,
@@ -15,13 +19,16 @@ from core.pedagogy_ui import (
     make_misconception_card,
 )
 from core.synced_scene import SyncedMathScene, quantize_to_frame
-from pipeline.course_factory import build_course_site
+from pipeline import tts_engine
+from pipeline.course_factory import build_course_site, bundle_course
+from pipeline.env_bootstrap import ensure_ffmpeg
 from pipeline.math_verifier import audit_latex_formulas, run_symbolic_check, verify_spec
 from pipeline.pedagogy_auditor import audit_pedagogy
 from pipeline.tts_engine import (
     _beat_fingerprint,
     _wrap_cn_subtitle,
     auto_split_captions,
+    generate_episode_tts,
     generate_subtitles_and_chapters,
     preprocess_for_tts,
 )
@@ -105,6 +112,132 @@ def test_tts_preprocess_and_fingerprint_change():
     assert fp1 != fp3
 
 
+def _tts_spec(text: str = "你好", **tts) -> dict:
+    return {
+        "episode_id": "tts_ep",
+        "tts": tts,
+        "scenes": [{"class_name": "S", "beats": [{"id": "b1", "speech": text}]}],
+    }
+
+
+@pytest.fixture
+def fake_tts(monkeypatch):
+    """用可控的假引擎替换网络与音频探测；state["online"] 控制 Edge 是否可用。"""
+    state = {"online": True, "edge_calls": []}
+
+    async def edge(text, out_mp3, voice, rate, **_):
+        state["edge_calls"].append(text)
+        if not state["online"] or text == "坏节拍":
+            raise RuntimeError("offline")
+        out_mp3.write_bytes(b"E" * 1000)
+        return []
+
+    monkeypatch.setattr(tts_engine, "_synth_edge_tts", edge)
+    monkeypatch.setattr(
+        tts_engine, "_synth_windows_sapi_fallback", lambda text, out, ff, rate=0: out.write_bytes(b"S" * 1000)
+    )
+    monkeypatch.setattr(tts_engine, "probe_audio_duration", lambda *a, **k: 1.0)
+    return state
+
+
+def test_strict_tts_rejects_cached_fallback(tmp_path: Path, fake_tts):
+    fake_tts["online"] = False
+    first = generate_episode_tts(_tts_spec(), tmp_path, max_retries=1)
+    again = generate_episode_tts(_tts_spec(), tmp_path, max_retries=1)
+    assert first["fallback_beats"] == again["fallback_beats"] == ["b1"]
+    assert again["cache_hits"] == 1
+
+    with pytest.raises(RuntimeError, match="strict-tts"):
+        generate_episode_tts(_tts_spec(), tmp_path, max_retries=1, strict=True)
+
+    fake_tts["online"] = True
+    fixed = generate_episode_tts(_tts_spec(), tmp_path, max_retries=1, strict=True)
+    assert fixed["engine"] == "edge-tts" and fixed["fallback_beats"] == []
+
+
+def test_tts_does_not_trust_unrecorded_mp3(tmp_path: Path, fake_tts):
+    (tmp_path / "b1.mp3").write_bytes(b"O" * 1000)
+    trusted = generate_episode_tts(_tts_spec(), tmp_path, trust_existing=True)
+    assert trusted["cache_hits"] == 1 and fake_tts["edge_calls"] == []
+
+    (tmp_path / "manifest.json").unlink()
+    fresh = generate_episode_tts(_tts_spec("新台词"), tmp_path)
+    assert fresh["cache_hits"] == 0 and fake_tts["edge_calls"] == ["新台词"]
+
+
+def test_failed_tts_run_keeps_only_valid_cache(tmp_path: Path, fake_tts):
+    generate_episode_tts(_tts_spec("旧台词"), tmp_path)
+    broken = _tts_spec("新台词")
+    broken["scenes"][0]["beats"].append({"id": "b2", "speech": "坏节拍"})
+    with pytest.raises(RuntimeError):
+        generate_episode_tts(broken, tmp_path, max_retries=1, strict=True, concurrency=1)
+
+    # b1 已换成新台词：改回旧台词必须重合成，不能命中失败前的旧指纹
+    assert generate_episode_tts(_tts_spec("新台词"), tmp_path)["cache_hits"] == 1
+    assert generate_episode_tts(_tts_spec("旧台词"), tmp_path)["cache_hits"] == 0
+
+
+def test_local_recording_change_invalidates_cache(tmp_path: Path, fake_tts):
+    rec = tmp_path / "rec"
+    rec.mkdir()
+    spec = _tts_spec(backend="local_dir", local_dir=str(rec))
+    (rec / "b1.mp3").write_bytes(b"1" * 1000)
+    generate_episode_tts(spec, tmp_path / "audio")
+    assert generate_episode_tts(spec, tmp_path / "audio")["cache_hits"] == 1
+    (rec / "b1.mp3").write_bytes(b"2" * 1000)
+    assert generate_episode_tts(spec, tmp_path / "audio")["cache_hits"] == 0
+    assert (tmp_path / "audio" / "b1.mp3").read_bytes() == b"2" * 1000
+
+
+def test_bundle_keeps_subtitles_and_audio_aligned(tmp_path: Path):
+    """两集 beat_id 相同且第一集缺音频：字幕不得串集，第二集声音仍从 2 秒开始。"""
+    ff = ensure_ffmpeg()
+
+    def run(*args: str) -> str:
+        proc = subprocess.run([ff, "-hide_banner", "-y", *args], capture_output=True, text=True, errors="ignore")
+        assert proc.returncode == 0, proc.stderr
+        return proc.stderr
+
+    episodes = []
+    for i, text in enumerate(("第一集台词", "第二集台词"), 1):
+        bdir = tmp_path / f"ep{i}"
+        for sub in ("frames", "video"):
+            (bdir / sub).mkdir(parents=True)
+        video = bdir / "video" / "scene.mp4"
+        run("-f", "lavfi", "-i", "color=red:s=320x180:r=15:d=2", "-pix_fmt", "yuv420p", str(video))
+        if i == 2:
+            run("-f", "lavfi", "-i", "sine=440:d=2:r=48000", "-c:a", "aac", str(bdir / "video" / "synced_voice.m4a"))
+        spec = {
+            "episode_id": f"ep{i}",
+            "scenes": [{"class_name": "IntroScene", "beats": [{"id": "b01_intro", "speech": text}]}],
+        }
+        timeline = {
+            "scenes": {
+                "IntroScene": {
+                    "total_duration": 2.0,
+                    "beats": [{"beat_id": "b01_intro", "start": 0, "end": 2, "audio_duration": 1.5}],
+                }
+            }
+        }
+        (bdir / "spec.yaml").write_text(yaml.safe_dump(spec, allow_unicode=True), encoding="utf-8")
+        (bdir / "frames" / "timeline.json").write_text(json.dumps(timeline), encoding="utf-8")
+        (bdir / "video" / "rendered_scenes.json").write_text(json.dumps({"IntroScene": str(video)}), encoding="utf-8")
+        episodes.append({"spec": str(bdir / "spec.yaml"), "build_dir": str(bdir)})
+
+    course = tmp_path / "course.yaml"
+    course.write_text(
+        yaml.safe_dump({"course_id": "c", "bundle_dir": str(tmp_path / "out"), "episodes": episodes}), encoding="utf-8"
+    )
+    res = bundle_course(course, project_root=tmp_path, encoder="cpu", burn_subtitles=False)
+
+    srt = (tmp_path / "out" / "subtitles" / "main.srt").read_text(encoding="utf-8")
+    assert srt.index("第一集台词") < srt.index("第二集台词")
+    assert res["missing_audio"] == ["ep1/IntroScene"]
+    report = run("-i", str(res["final"]), "-vn", "-af", "silencedetect=noise=-50dB:d=0.2", "-f", "null", "-")
+    ends = [float(x) for x in re.findall(r"silence_end:\s*([\d.]+)", report)]
+    assert ends and ends[0] == pytest.approx(2.0, abs=0.1)
+
+
 def test_wrap_and_auto_split_captions_with_word_timings():
     wrapped = _wrap_cn_subtitle("把复变函数映射成复平面向量场，对数压缩后结构一目了然。", max_chars=16)
     assert "\n" in wrapped
@@ -176,6 +309,15 @@ def test_word_window_uses_word_timings_and_fallback():
     # 未命中关键词时按 fallback 回退
     s2, e2 = scene.word_window("b1", "不存在的词", fallback=(0.15, 0.35))
     assert (s2, e2) == (0.15, 0.35)
+
+
+def test_geometry_audit_accepts_unset_opacity():
+    square = Square(side_length=1.0)
+    square.fill_opacity = None
+    scene = SimpleNamespace(
+        camera=SimpleNamespace(frame=Rectangle(width=14.2, height=8.0)), beats={}, mobjects=[square]
+    )
+    assert SyncedMathScene._audit_active_geometry(scene, "b1")["status"] == "PASS"
 
 
 def test_build_course_site_generates_standalone_html(tmp_path: Path):

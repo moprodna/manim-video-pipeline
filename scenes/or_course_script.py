@@ -121,7 +121,8 @@ def audio(number):
     root, spec = prepare(number)
     folder = root / "audio"
     asyncio.run(synthesize(spec, folder))
-    result = generate_episode_tts(spec, folder)
+    # Beat ids carry a text digest, so files written by synthesize() can be trusted as they are.
+    result = generate_episode_tts(spec, folder, trust_existing=True)
     print(number, result["engine"], len(result["beats"]), sum(result["beats"].values()), flush=True)
 
 

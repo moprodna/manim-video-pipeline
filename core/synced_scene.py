@@ -197,7 +197,9 @@ class SyncedMathScene(MovingCameraScene):
             if getattr(mob, "z_index", 0) <= 3 and (w > fw * 0.72 or h > fh * 0.72):
                 continue
             # 忽略几乎全透明的已淡出元素
-            if float(getattr(mob, "fill_opacity", 1.0)) <= 0.01 and float(getattr(mob, "stroke_opacity", 1.0)) <= 0.01:
+            # Manim 用 None 表示“未显式设置透明度”，按可见处理
+            opacities = [getattr(mob, name, None) for name in ("fill_opacity", "stroke_opacity")]
+            if all(op is not None and float(op) <= 0.01 for op in opacities):
                 if not getattr(mob, "submobjects", []):
                     continue
 
