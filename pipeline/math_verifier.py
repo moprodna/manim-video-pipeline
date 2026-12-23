@@ -22,6 +22,11 @@ def _build_namespace(symbols_list: List[str]) -> Dict[str, Any]:
         "tan": sp.tan,
         "log": sp.log,
         "sqrt": sp.sqrt,
+        "Abs": sp.Abs,
+        "Min": sp.Min,
+        "Max": sp.Max,
+        "Sum": sp.Sum,
+        "Product": sp.Product,
         "factorial": sp.factorial,
         "diff": sp.diff,
         "integrate": sp.integrate,
@@ -45,21 +50,20 @@ def run_symbolic_check(check: Dict[str, Any]) -> Dict[str, Any]:
     cid = check.get("id", "unnamed")
     kind = check.get("kind", "equality")
     desc = check.get("description", "")
-    syms = check.get("symbols", ["z", "x", "y", "a", "r", "theta", "n"])
+    syms = check.get("symbols", ["z", "x", "y", "a", "b", "c", "r", "theta", "n", "k"])
     ns = _build_namespace(syms)
 
     try:
         if kind == "equality":
-            lhs = _eval_expr(check["lhs"], ns)
-            rhs = _eval_expr(check["rhs"], ns)
+            lhs = _eval_expr(str(check["lhs"]), ns)
+            rhs = _eval_expr(str(check["rhs"]), ns)
             diff_val = sp.simplify(lhs - rhs)
             passed = diff_val == 0
             detail = f"simplify(lhs - rhs) = {diff_val}"
 
         elif kind == "cauchy_riemann":
-            # 校验解析函数 f(z) = u(x,y) + i*v(x,y) 是否满足 u_x = v_y 且 u_y = -v_x
-            u = _eval_expr(check["u"], ns)
-            v = _eval_expr(check["v"], ns)
+            u = _eval_expr(str(check["u"]), ns)
+            v = _eval_expr(str(check["v"]), ns)
             x, y = ns["x"], ns["y"]
             c1 = sp.simplify(sp.diff(u, x) - sp.diff(v, y))
             c2 = sp.simplify(sp.diff(u, y) + sp.diff(v, x))
@@ -67,7 +71,7 @@ def run_symbolic_check(check: Dict[str, Any]) -> Dict[str, Any]:
             detail = f"u_x - v_y = {c1}, u_y + v_x = {c2}"
 
         elif kind == "residue":
-            func = _eval_expr(check["expr"], ns)
+            func = _eval_expr(str(check["expr"]), ns)
             var = ns[check.get("var", "z")]
             pole = _eval_expr(str(check["pole"]), ns)
             expected = _eval_expr(str(check["expected"]), ns)
@@ -76,7 +80,7 @@ def run_symbolic_check(check: Dict[str, Any]) -> Dict[str, Any]:
             detail = f"computed={computed}, expected={expected}"
 
         elif kind == "limit":
-            func = _eval_expr(check["expr"], ns)
+            func = _eval_expr(str(check["expr"]), ns)
             var = ns[check.get("var", "z")]
             point = _eval_expr(str(check["point"]), ns)
             expected = _eval_expr(str(check["expected"]), ns)
@@ -85,7 +89,6 @@ def run_symbolic_check(check: Dict[str, Any]) -> Dict[str, Any]:
             detail = f"computed={computed}, expected={expected}"
 
         elif kind == "contour_power_integral":
-            # 验证 ∮ (z-a)^n dz 在极坐标 z-a = r*exp(i*theta) 下从 0 到 2*pi 的定积分
             n_val = int(check["n"])
             theta = sp.Symbol("theta", real=True)
             r = sp.Symbol("r", positive=True)
@@ -119,7 +122,7 @@ def run_symbolic_check(check: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def audit_latex_formulas(spec: Dict[str, Any]) -> List[Dict[str, Any]]:
-    """对分镜中的所有 LaTeX 公式做静态笔误审计（直击原片 d/dx F(z) 与下标错写痛点）。"""
+    """对分镜中的所有 LaTeX 公式做静态笔误审计（直击导数自变量错写、花括号不配对与极点下标漏改）。"""
     issues: List[Dict[str, Any]] = []
     primary_var = spec.get("math_conventions", {}).get("primary_var", "z")
 
@@ -127,7 +130,6 @@ def audit_latex_formulas(spec: Dict[str, Any]) -> List[Dict[str, Any]]:
         for beat in scene.get("beats", []):
             beat_id = beat.get("id", "unknown")
             for idx, formula in enumerate(beat.get("formulas", [])):
-                # 1. 大括号配对检查
                 if formula.count("{") != formula.count("}"):
                     issues.append(
                         {
@@ -139,7 +141,6 @@ def audit_latex_formulas(spec: Dict[str, Any]) -> List[Dict[str, Any]]:
                         }
                     )
 
-                # 2. \left 与 \right 配对检查
                 if len(re.findall(r"\\left\b", formula)) != len(re.findall(r"\\right\b", formula)):
                     issues.append(
                         {
@@ -151,7 +152,6 @@ def audit_latex_formulas(spec: Dict[str, Any]) -> List[Dict[str, Any]]:
                         }
                     )
 
-                # 3. 导数变量与目标函数自变量不一致检查（拦截原片 \frac{d}{dx}F(z) 类笔误）
                 deriv_matches = re.findall(
                     r"\\frac\{\\?(?:mathrm\{)?d\}?\}\{\\?(?:mathrm\{)?d\}?\s*([a-zA-Z])\}\s*([A-Za-z]\([a-zA-Z]\))",
                     formula,
@@ -169,7 +169,6 @@ def audit_latex_formulas(spec: Dict[str, Any]) -> List[Dict[str, Any]]:
                             }
                         )
 
-                # 4. 复积分微元与被积变量一致性提示
                 if f"({primary_var})" in formula and re.search(r"\\oint|\\int", formula):
                     if re.search(r"(?:mathrm\{d\}|d)x\b", formula) and "dx-v" not in formula.replace(" ", ""):
                         issues.append(
@@ -182,7 +181,6 @@ def audit_latex_formulas(spec: Dict[str, Any]) -> List[Dict[str, Any]]:
                             }
                         )
 
-            # 5. 若显式声明了多极点预期变量校验，检查是否存在复制粘贴漏改
             for pole_rule in beat.get("pole_var_checks", []):
                 formula_text = " ".join(beat.get("formulas", []))
                 expected_token = pole_rule["must_contain"]

@@ -1,0 +1,13 @@
+course_id: demo_complex_course
+title: "复变函数直观精讲（演示课程站）"
+subtitle: "Manim Video Pipeline v0.3"
+site_dir: "build/demo_complex_course"
+bundle_dir: "build/demo_complex_course/bundle"
+bundle_title: "复变函数 · 核心连播版"
+bundle_label: "▶ 核心连播版"
+
+episodes:
+  - spec: "specs/ep01_cauchy_demo.yaml"
+    title: "第一讲 · 柯西定理与割线手术"
+    tag: "核心"
+    brief: "从复平面向量场散度/旋度归零出发，经多孔洞 CSG 割线手术过渡到留数本质。"

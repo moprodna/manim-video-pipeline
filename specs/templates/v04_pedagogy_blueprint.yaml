@@ -1,0 +1,86 @@
+# v0.4 教学设计引擎标准样板（示范：5 幕教学弧 + 6 种防视觉疲劳布局 + 一算一理 + 三层自测 + 决策卡）
+episode_id: v04_network_blueprint
+title: "图与网络：零基础看懂最大流与最短路（v0.4 教学样板）"
+scene_file: "scenes/ep01_cauchy_demo.py"
+
+pedagogy:
+  strict: true
+  max_consecutive_same_layout: 4
+  max_consecutive_dry_walkthrough: 2
+  key_terms: ["增广链", "反向弧", "最小割", "永久标号"]
+
+cheat_sheet:
+  - condition: "求源点到汇点的最大运量（带容量上限）"
+    method: "标号法找增广链，顺向看余量、反向看已送流量"
+    pitfall: "停机后必须用可达侧指向不可达侧的正向弧之和验算最小割"
+  - condition: "求最短路径且所有边权非负"
+    method: "Dijkstra 永久标号法：每轮锁定最小临时距离点并松弛邻边"
+    pitfall: "一旦出现负权边，最小临时点可能被绕路缩短，永久标号法立即失效"
+
+math_checks:
+  - id: flow_balance
+    kind: equality
+    description: "反向换货前后 2 号点流量守恒"
+    lhs: "5 + 4"
+    rhs: "6 + 3"
+  - id: min_cut
+    kind: equality
+    description: "最大流等于最小割容量"
+    lhs: "12 + 1 + 1"
+    rhs: "9 + 5"
+  - id: neg_edge
+    kind: equality
+    description: "负权边绕路比直达更短"
+    lhs: "Min(5, 8 - 5)"
+    rhs: "3"
+
+scenes:
+  - class_name: MaxFlowPedagogy
+    chapter_title: "最大流与反向弧直觉"
+    tag: "核心母题"
+    page: 221
+    brief: "给定有向网络及各弧容量与初始可行流，求最大流并用最小割验证最优性。"
+    hints:
+      identify: "看到“源点 s、汇点 t、每条弧带容量上限，问最多能送多少”，立刻锁定最大流标号法。"
+      first_step: "源点标 (+, ∞)；若题目没给初始流，就令全部弧初始流量为 0 起步。"
+      answer: "经两轮增广（含反向弧换货）后总流量达到 14，可达集 S={s,1,2,3} 跨割正向弧容量 9+5=14，故最大流为 14。"
+    beats:
+      - id: nf_01_hook
+        stage: hook
+        layout: hero_intuition
+        speech: "先别背标号法。想象四根水管送货，第一次贪心把中间捷径塞满，看起来卡死了，其实退回一部分改道，总运量还能再多送一吨。"
+        why: "增广链就是还能挤出净余量的通路，反向弧不是真倒流，而是把旧货改派腾出通道。"
+
+      - id: nf_02_identify
+        stage: identify
+        layout: decision_tree
+        speech: "拿到图与网络陌生题，先用三秒做分类：问最大运量就走标号法，问最短路先查有没有负权边。"
+        why: "先定算法类别再动笔，避免把最大流和最短路规则混用。"
+
+      - id: nf_03_walk_forward
+        stage: walkthrough
+        layout: split_board
+        speech: "源点记无穷大，顺着箭头算容量减流量，因为一条链的运力由最窄的瓶颈决定，所以每步都取较小值。"
+        why: "串联管道的吞吐上限由最小瓶颈决定，保证增广后每条弧都不超容量。"
+        formulas: ["\\delta = \\min(c_{ij} - f_{ij})"]
+
+      - id: nf_04_focus_reverse
+        stage: walkthrough
+        layout: focus_zoom
+        speech: "当正向走不通时，为什么能走反向弧？因为退回四吨里的一个单位，把原路流量转给新分支，中转点的流入依然严格等于流出。"
+        why: "反向弧减流 + 正向弧加流 = 换货改道，严格维持所有中间节点的流量守恒。"
+        misconception: "很多人误以为反向弧是把货物往回倒运，其实只是抵消一部分原有顺向流量。"
+
+      - id: nf_05_checkpoint
+        stage: checkpoint
+        layout: pause_challenge
+        pause_seconds: 4.0
+        question: "停一下：再标一轮后源点到不了汇点了，算最小割时，从不可达侧指回可达侧的弧要加进去吗？"
+        speech: "停一下自己判断：算最小割容量时，从不可达侧指回可达侧的弧，要不要加进去？"
+        why: "最小割只统计从可达侧 S 指向不可达侧 T 的正向弧容量，因为只有它们限制净流出。"
+
+      - id: nf_06_transfer
+        stage: transfer
+        layout: transfer_matrix
+        speech: "换一道陌生考题：如果题目压根没给括号里的初始流量，核心算法完全不变，只需要全部从零流起步，最后依然靠最小割验算收尾。"
+        why: "变的是初始流量这个外壳，不变的是寻找增广链与最大流等于最小割的核。"

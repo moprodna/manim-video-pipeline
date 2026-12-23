@@ -1,0 +1,342 @@
+/* 2026 v0.4 教学设计引擎 6 种语义化 1920x1080 板书布局（严格预留顶部 10% 注释与底部 13% 字幕安全区） */
+:root {
+  --bg: #1b1c1f;
+  --surface: #23262d;
+  --surface-deep: #14171d;
+  --border: #3a4350;
+  --ink: #eceff4;
+  --muted: #aebbc9;
+  --cyan: #5bc0eb;
+  --gold: #e6c27a;
+  --mint: #98c379;
+  --coral: #e06c75;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "Microsoft YaHei UI", "PingFang SC", "Segoe UI", sans-serif;
+}
+
+header {
+  position: absolute;
+  top: 96px;
+  left: 72px;
+  right: 72px;
+  height: 76px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  border-bottom: 2px solid var(--border);
+  padding-bottom: 12px;
+}
+header h1 {
+  font-size: 46px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+}
+header .crumb {
+  font-size: 25px;
+  color: var(--muted);
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+header .crumb b { color: var(--cyan); font-weight: 600; }
+header .crumb i { font-style: normal; opacity: 0.45; }
+.stage-pill {
+  font-size: 20px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--gold);
+  font-weight: 600;
+}
+.stage-pill:empty { display: none; }
+
+main {
+  position: absolute;
+  top: 196px;
+  left: 72px;
+  right: 72px;
+  bottom: 158px;
+}
+
+/* ==================== 1. split_board（经典左图右式） ==================== */
+body[data-layout="split_board"] main {
+  display: grid;
+  grid-template-columns: 1120px 1fr;
+  gap: 36px;
+  align-items: center;
+}
+body[data-layout="split_board"] section {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+body[data-layout="split_board"] .board { width: 1100px; transform-origin: center center; }
+body[data-layout="split_board"] aside { height: 100%; display: flex; align-items: center; }
+
+/* ==================== 2. hero_intuition（全屏直觉破冰） ==================== */
+body[data-layout="hero_intuition"] main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+}
+body[data-layout="hero_intuition"] section {
+  width: 100%;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+body[data-layout="hero_intuition"] .board { width: 1480px; transform-origin: center center; }
+body[data-layout="hero_intuition"] aside { display: none; }
+.hero-tagline {
+  display: none;
+  padding: 16px 32px;
+  border-radius: 12px;
+  background: rgba(230, 194, 122, 0.12);
+  border: 1.8px solid var(--gold);
+  color: var(--gold);
+  font-size: 32px;
+  font-weight: 600;
+  text-align: center;
+}
+body[data-layout="hero_intuition"] .hero-tagline:not(:empty),
+body[data-layout="decision_tree"] .hero-tagline:not(:empty) { display: block; }
+
+/* ==================== 3. decision_tree（题型识别与选法决策流） ==================== */
+body[data-layout="decision_tree"] main {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 28px;
+}
+body[data-layout="decision_tree"] section { width: 100%; }
+body[data-layout="decision_tree"] aside { display: none; }
+.decision-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: 26px;
+  width: 100%;
+}
+.decision-card {
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-top: 5px solid var(--cyan);
+  border-radius: 14px;
+  padding: 26px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.decision-card .cond { font-size: 24px; color: var(--cyan); font-weight: 700; }
+.decision-card .act { font-size: 30px; color: var(--ink); font-weight: 700; line-height: 1.45; }
+.decision-card .pit {
+  font-size: 23px;
+  color: var(--coral);
+  background: rgba(224, 108, 117, 0.10);
+  border-left: 4px solid var(--coral);
+  padding: 10px 14px;
+  border-radius: 6px;
+}
+
+/* ==================== 4. focus_zoom（局部特写 + 为什么原理卡） ==================== */
+body[data-layout="focus_zoom"] main {
+  display: grid;
+  grid-template-columns: 980px 1fr;
+  gap: 38px;
+  align-items: center;
+}
+body[data-layout="focus_zoom"] section {
+  height: 100%;
+  background: var(--surface-deep);
+  border: 2px solid var(--cyan);
+  border-radius: 16px;
+  padding: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+body[data-layout="focus_zoom"] .board { width: 920px; transform-origin: center center; }
+body[data-layout="focus_zoom"] aside { height: 100%; display: flex; align-items: center; }
+.why-box {
+  display: none;
+  background: rgba(230, 194, 122, 0.11);
+  border: 2px solid var(--gold);
+  border-radius: 12px;
+  padding: 20px 24px;
+}
+.why-box .k { font-size: 22px; color: var(--gold); font-weight: 700; margin-bottom: 8px; }
+.why-box .v { font-size: 27px; color: var(--ink); line-height: 1.55; }
+.why-box.active { display: block; }
+.mis-box {
+  display: none;
+  background: rgba(224, 108, 117, 0.10);
+  border: 2px solid var(--coral);
+  border-radius: 12px;
+  padding: 18px 22px;
+}
+.mis-box .k { font-size: 21px; color: var(--coral); font-weight: 700; margin-bottom: 6px; }
+.mis-box .v { font-size: 24px; color: #f6d5d8; line-height: 1.5; }
+.mis-box.active { display: block; }
+
+/* ==================== 5. pause_challenge（思考暂停聚光灯卡） ==================== */
+body[data-layout="pause_challenge"] main {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+body[data-layout="pause_challenge"] section { width: 100%; display: flex; justify-content: center; }
+body[data-layout="pause_challenge"] aside { display: none; }
+.challenge-panel {
+  width: 1460px;
+  background: radial-gradient(circle at top, #232b36 0%, #151921 100%);
+  border: 2.5px solid var(--gold);
+  border-radius: 20px;
+  padding: 46px 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 30px;
+  text-align: center;
+}
+.challenge-badge {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--gold);
+  letter-spacing: 2px;
+  padding: 6px 20px;
+  border-radius: 999px;
+  background: rgba(230, 194, 122, 0.14);
+}
+.challenge-question {
+  font-size: 42px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--ink);
+}
+.challenge-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 20px;
+  width: 100%;
+}
+.challenge-opt {
+  min-width: 280px;
+  padding: 16px 24px;
+  border-radius: 12px;
+  background: #1c2430;
+  border: 1.8px solid #3f5870;
+  color: var(--cyan);
+  font-size: 28px;
+  font-weight: 600;
+}
+#countdownSlot {
+  width: 820px;
+  height: 24px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid #3c4857;
+}
+
+/* ==================== 6. transfer_matrix（母题 vs 陌生变式对照） ==================== */
+body[data-layout="transfer_matrix"] main {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+body[data-layout="transfer_matrix"] section { width: 100%; flex: 1; display: flex; flex-direction: column; gap: 20px; }
+body[data-layout="transfer_matrix"] aside { display: none; }
+.transfer-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+.transfer-pill {
+  padding: 14px 22px;
+  border-radius: 10px;
+  font-size: 25px;
+  font-weight: 600;
+}
+.transfer-pill.changed { background: rgba(224, 108, 117, 0.12); border: 1.5px solid var(--coral); color: #f6c2c7; }
+.transfer-pill.invariant { background: rgba(152, 195, 121, 0.12); border: 1.5px solid var(--mint); color: #cde8bc; }
+.transfer-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 26px;
+  flex: 1;
+}
+.transfer-col {
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 14px;
+  padding: 24px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.transfer-col h2 { font-size: 28px; color: var(--cyan); border-bottom: 1.5px solid var(--border); padding-bottom: 10px; }
+.transfer-col.variant h2 { color: var(--gold); }
+.transfer-col .col-body { font-size: 25px; line-height: 1.6; color: var(--ink); }
+
+/* ==================== 通用右侧证明与表格样式 ==================== */
+#proof {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  transform-origin: left center;
+}
+#given { font-size: 26px; line-height: 1.58; color: var(--muted); }
+#given:empty { display: none; }
+#eq {
+  background: var(--surface-deep);
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  padding: 20px 24px;
+  font-family: "Cambria Math", "Consolas", "Microsoft YaHei UI", serif;
+  font-size: 38px;
+  line-height: 1.48;
+  color: var(--gold);
+}
+#hint {
+  font-size: 24px;
+  line-height: 1.55;
+  color: var(--mint);
+  border-left: 4px solid var(--mint);
+  padding-left: 16px;
+}
+#hint:empty { display: none; }
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+  border-radius: 10px;
+  overflow: hidden;
+  font-size: 25px;
+}
+th, td {
+  border: 1.5px solid var(--border);
+  padding: 13px 15px;
+  text-align: center;
+}
+th { background: #28303b; color: var(--cyan); font-weight: 600; }
+td.focus, td.hot, .pivot { background: rgba(230, 194, 122, 0.16); color: var(--gold); font-weight: 700; }
+td.good { background: rgba(152, 195, 121, 0.16); color: var(--mint); }

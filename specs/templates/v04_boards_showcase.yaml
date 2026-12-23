@@ -1,0 +1,105 @@
+# v0.4 6 种防视觉疲劳 HTML 板书布局全量展示模板（可直接用 `uv run mvp boards specs/templates/v04_boards_showcase.yaml` 渲染预览）
+episode_id: v04_boards_showcase
+output_dir: "build/v04_boards_showcase/boards"
+
+boards:
+  - key: "01_hero"
+    layout: "hero_intuition"
+    stage_label: "直觉铺垫"
+    topic: "图与网络"
+    chapter: "最大流核心直觉"
+    title: "为什么贪心塞满会卡死？"
+    board_html: |
+      <table>
+        <thead><tr><th>方案</th><th>路线 s→1→2→t</th><th>路线 s→1→t + s→2→t</th><th>总运量</th></tr></thead>
+        <tbody>
+          <tr><td>盲目贪心</td><td class="hot">先占满中间捷径 (4)</td><td>两侧被堵死 (0)</td><td>4（被卡死）</td></tr>
+          <tr><td>反向改派</td><td>退回中间捷径 (-4)</td><td class="good">改走两条并行路 (4+4)</td><td class="good">8（净增 +4）</td></tr>
+        </tbody>
+      </table>
+    tagline: "反向弧不是货物倒流，而是“允许算法反悔并重新改派”的纠错机制"
+
+  - key: "02_decision"
+    layout: "decision_tree"
+    stage_label: "题型识别"
+    topic: "图与网络"
+    chapter: "3 秒选法决策树"
+    title: "拿到陌生网络题，先看哪 3 个信号？"
+    branches:
+      - condition: "信号 1：带容量上限，求最大运量"
+        action: "Ford-Fulkerson 标号法"
+        pitfall: "停机后必须算跨割正向弧容量之和核验"
+      - condition: "信号 2：求最短路，且边权全部非负"
+        action: "Dijkstra 永久标号法"
+        pitfall: "每轮只锁临时最小点，没轮到终点不能提前停"
+      - condition: "信号 3：求最短路，但出现负权边"
+        action: "放弃永久标号，改用动态松弛/Bellman-Ford"
+        pitfall: "最小临时点可能被后续负权边绕路缩短"
+    tagline: "先分类定方法，再动笔算数字，考场永不跑偏"
+
+  - key: "03_split"
+    layout: "split_board"
+    stage_label: "原理演算"
+    topic: "图与网络"
+    chapter: "第一轮增广"
+    title: "顺向标号取最小瓶颈"
+    board_html: |
+      <table>
+        <thead><tr><th>弧段</th><th>容量 c</th><th>当前流量 f</th><th>剩余余量 c - f</th></tr></thead>
+        <tbody>
+          <tr><td>s → 1</td><td>8</td><td>7</td><td class="focus">1（瓶颈）</td></tr>
+          <tr><td>1 → 3</td><td>9</td><td>3</td><td>6</td></tr>
+          <tr><td>3 → t</td><td>5</td><td>4</td><td>1</td></tr>
+        </tbody>
+      </table>
+    given: "源点标 (+, ∞)，沿未饱和正向弧逐点传递最小余量。"
+    eq:
+      - "δ = min(8-7, 9-3, 5-4) = 1"
+      - "总流量：12 → 13"
+    hint: "整条链三条弧同加 1，所有中间点净流量保持 0。"
+
+  - key: "04_focus"
+    layout: "focus_zoom"
+    stage_label: "原理特写"
+    topic: "图与网络"
+    chapter: "反向弧局部解剖"
+    title: "反向弧为什么不破坏流量守恒？"
+    board_html: |
+      <table>
+        <thead><tr><th>中转节点 2</th><th>改派前</th><th>改派后</th><th>净流量</th></tr></thead>
+        <tbody>
+          <tr><td>来自源点 s→2</td><td>5</td><td class="good">6 (+1)</td><td>流入 9</td></tr>
+          <tr><td>来自节点 1→2</td><td>4</td><td class="focus">3 (-1)</td><td>流入总计不变</td></tr>
+          <tr><td>流向节点 2→4</td><td>9</td><td>9 (不变)</td><td class="good">流出 9（严格守恒）</td></tr>
+        </tbody>
+      </table>
+    why: "把 1→2 原先的 1 吨退给 1→3→t，同时让 s→2 补上 1 吨，2 号点总流入 5+4 = 6+3 纹丝不动。"
+    misconception: "反向弧 ≠ 逆着箭头运货，而是“抵消原有顺向流量的记账技巧”。"
+    eq:
+      - "5 + 4 = 6 + 3 = 9"
+
+  - key: "05_pause"
+    layout: "pause_challenge"
+    stage_label: "思考暂停"
+    topic: "图与网络"
+    chapter: "易错点自测"
+    title: "最小割容量只加哪些弧？"
+    badge: "暂停思考 · 4 秒后揭晓"
+    question: "找到可达集 S = {s, 1, 2, 3} 后，计算最小割容量时，从非可达侧指回 S 的反向弧要加进去吗？"
+    options:
+      - "A. 要加，所有跨界弧都算"
+      - "B. 不加，只加 S → T 的正向弧"
+      - "C. 减去反向弧的当前流量"
+
+  - key: "06_transfer"
+    layout: "transfer_matrix"
+    stage_label: "迁移快练"
+    topic: "图与网络"
+    chapter: "母题迁移对照"
+    title: "换道陌生真题，你该如何起手？"
+    changed: "去掉了初始可行流（全网空管），节点数减少为 5 个"
+    invariant: "依然按「标号找增广链 → 瓶颈增广 → 最小割验算」三步闭环"
+    left_title: "课堂母题（给初始流 12）"
+    left_html: "<ul><li>起点直接沿剩余容量标号</li><li>遇到饱和正向弧尝试反向退流</li><li>终流 14 = 最小割 9 + 5</li></ul>"
+    right_title: "23 级同类真题（从零流起步）"
+    right_html: "<ul><li>首步令所有弧 f = 0，直接按满容量标号</li><li>两轮正向增广后若卡住，立刻查反向弧</li><li>停机时同样只加 S → T 正向弧容量核验</li></ul>"

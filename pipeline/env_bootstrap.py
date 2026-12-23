@@ -1,4 +1,4 @@
-"""运行环境自举：自动探测/注入 FFmpeg 并检查 ManimCE 与 MiKTeX 就绪状态。"""
+"""运行环境自举：自动探测/注入 FFmpeg，并检查 ManimCE、NVENC 硬编、MiKTeX 与 Node 状态。"""
 
 from __future__ import annotations
 
@@ -10,11 +10,7 @@ from typing import Dict
 
 
 def ensure_ffmpeg() -> str:
-    """确保当前进程与子进程 PATH 中存在可用的 ffmpeg.exe。
-
-    若系统未安装全局 FFmpeg，自动从 imageio-ffmpeg 提取便携版并在当前
-    虚拟环境 Scripts 目录下准备标准命名 `ffmpeg.exe`，供 Manim 与合成器直接调用。
-    """
+    """确保当前进程与子进程 PATH 中存在可用的 ffmpeg.exe。"""
     existing = shutil.which("ffmpeg")
     if existing:
         return existing
@@ -39,10 +35,21 @@ def ensure_ffmpeg() -> str:
 
 
 def check_environment() -> Dict[str, str]:
-    """返回本地依赖自检结果。"""
+    """返回本地依赖、硬件编码器与混合板书工具自检结果。"""
     ffmpeg_path = ""
+    nvenc_status = "UNAVAILABLE"
     try:
         ffmpeg_path = ensure_ffmpeg()
+        from core.writer import probe_nvenc_ffmpeg, probe_nvenc_pyav
+
+        ff_ok = probe_nvenc_ffmpeg(ffmpeg_path)
+        av_ok = probe_nvenc_pyav()
+        if ff_ok and av_ok:
+            nvenc_status = "READY (FFmpeg + PyAV h264_nvenc)"
+        elif ff_ok:
+            nvenc_status = "PARTIAL (FFmpeg h264_nvenc only)"
+        else:
+            nvenc_status = "CPU fallback (libx264)"
     except Exception as exc:
         ffmpeg_path = f"MISSING ({exc})"
 
@@ -59,6 +66,8 @@ def check_environment() -> Dict[str, str]:
         "executable": sys.executable,
         "manim": manim_ver,
         "ffmpeg": ffmpeg_path,
+        "nvenc": nvenc_status,
         "latex": shutil.which("latex") or "NOT FOUND",
         "dvisvgm": shutil.which("dvisvgm") or "NOT FOUND",
+        "node": shutil.which("node") or "NOT FOUND (仅混合板书模式需要)",
     }
